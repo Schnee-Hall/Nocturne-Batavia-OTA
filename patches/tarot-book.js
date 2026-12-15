@@ -1,6 +1,8 @@
 /* Nocturne Batavia — Buku Kartu Tarot Limited (10% Drop Kill, Permanen Selama Belum Dipakai), Tangan Bergantian, Animasi Lempar, & Hologram Perisai */
 (() => {
   'use strict';
+  if (window.__nbTarotBookLoaded) return;
+  window.__nbTarotBookLoaded = true;
 
   const MAX_SLOTS = 14;
   const DROP_CHANCE = 0.03; // 3% peluang drop saat membunuh musuh/bos
@@ -526,57 +528,68 @@
     const def = CARD_DEFS[key] || CARD_DEFS.tower;
     playTarotSfx(key);
 
-    // 1. Lingkaran Pola Sihir Raksasa di lantai (2 cincin rune + bintang berputar)
-    const sigilFloor = createMagicSigilMesh(def, 1.35);
+    triggerTarotFlash(def.color || '#f0b95a', 0.44);
+
+    // 1. Segel Mandala Sihir Raksasa di Lantai (bertahan 1.25 detik, berputar megah!)
+    const sigilFloor = createMagicSigilMesh(def, 1.95);
     sigilFloor.rotation.x = -Math.PI / 2;
-    sigilFloor.position.set(x, y + 0.16, z);
+    sigilFloor.position.set(x, y + 0.18, z);
     scene.add(sigilFloor);
     tb.fx.push({
       mesh: sigilFloor, mats: sigilFloor.userData.mats || [],
-      vx: 0, vy: 0, vz: 0, life: 0.82, maxLife: 0.82,
-      grow: 5.2, ring: true, spinZ: 4.2
+      vx: 0, vy: 0, vz: 0, life: 1.25, maxLife: 1.25,
+      grow: 4.8, ring: true, spinZ: 4.8
     });
 
-    // 2. Gelombang kejut cincin luar bercahaya
-    const rMat = new THREE.MeshBasicMaterial({ color: def.hex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.88, 28), rMat);
+    // 2. Gelombang kejut cincin ganda di lantai
+    const rMat = new THREE.MeshBasicMaterial({ color: def.hex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.25, 32), rMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, y + 0.22, z);
+    ring.position.set(x, y + 0.26, z);
     scene.add(ring);
-    tb.fx.push({ mesh: ring, mat: rMat, vx: 0, vy: 0, vz: 0, life: 0.62, maxLife: 0.62, grow: 14.5, ring: true });
+    tb.fx.push({ mesh: ring, mat: rMat, vx: 0, vy: 0, vz: 0, life: 0.78, maxLife: 0.78, grow: 16.5, ring: true });
 
-    // 3. Cincin sihir miring berputar di udara
-    const haloMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.82, depthWrite: false, blending: THREE.AdditiveBlending });
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.055, 6, 28), haloMat);
-    halo.position.set(x, y + 1.35, z);
-    halo.rotation.set(0.65, 0.3, 0);
-    scene.add(halo);
-    tb.fx.push({ mesh: halo, mat: haloMat, vx: 0, vy: 0, vz: 0, life: 0.58, maxLife: 0.58, grow: 4.8, ring: true, spinY: 6.5 });
+    // 3. 3 Cincin Sihir 3D Miring (Gyroscopic Arcane Shockwaves!)
+    const haloAngles = [[0.72, 0.2, 0], [-0.72, 0.9, 0.4], [0.2, 1.4, -0.65]];
+    for (let h = 0; h < 3; h++) {
+      const hMat = new THREE.MeshBasicMaterial({ color: h === 1 ? 0xffffff : (h === 0 ? 0xfef08a : def.hex), transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending });
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.35 + h * 0.25, 0.065, 6, 32), hMat);
+      halo.position.set(x, y + 1.55, z);
+      halo.rotation.set(haloAngles[h][0], haloAngles[h][1], haloAngles[h][2]);
+      scene.add(halo);
+      tb.fx.push({ mesh: halo, mat: hMat, vx: 0, vy: 0, vz: 0, life: 0.75 + h * 0.1, maxLife: 0.75 + h * 0.1, grow: 5.5, ring: true, spinY: (h % 2 === 0 ? 7.5 : -7.5) });
+    }
 
-    // 4. Pilar / Kubah energi Arcana
-    const pMat = new THREE.MeshBasicMaterial({ color: def.hex, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending });
+    // 4. Pilar Langit / Kubah Supernova Arcana (tinggi 13m + inti putih terang!)
+    const pMat = new THREE.MeshBasicMaterial({ color: def.hex, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending });
     const isSphere = def.coreShape === 'sphere';
-    const coreGeo = isSphere ? new THREE.SphereGeometry(0.95, 14, 10) : new THREE.CylinderGeometry(0.32, 0.92, 7.2, 14);
+    const coreGeo = isSphere ? new THREE.SphereGeometry(1.35, 16, 12) : new THREE.CylinderGeometry(0.45, 1.45, 13.0, 16);
     const core = new THREE.Mesh(coreGeo, pMat);
-    core.position.set(x, y + (isSphere ? 1.15 : 3.5), z);
+    core.position.set(x, y + (isSphere ? 1.4 : 6.4), z);
     scene.add(core);
-    tb.fx.push({ mesh: core, mat: pMat, vx: 0, vy: 0, vz: 0, life: 0.56, maxLife: 0.56, grow: isSphere ? 5.8 : 2.6, ring: false, spinY: 3.5 });
+    tb.fx.push({ mesh: core, mat: pMat, vx: 0, vy: 0, vz: 0, life: 0.76, maxLife: 0.76, grow: isSphere ? 6.8 : 3.2, ring: false, spinY: 4.5 });
 
-    // 5. Ledakan 18 kristal & bintang sihir Tarot (berputar naik & memancar)
-    for (let i = 0; i < 18; i++) {
-      const ang = (i / 18) * Math.PI * 2 + Math.random() * 0.25;
-      const spd = 4.2 + Math.random() * 6.4;
-      const col = i % 3 === 0 ? def.hex : (i % 3 === 1 ? 0xfff5d6 : 0xf0b95a);
-      const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
-      const sp = new THREE.Mesh(new THREE.OctahedronGeometry(i % 2 === 0 ? 0.18 : 0.12, 0), m);
-      sp.position.set(x, y + 1.05, z);
+    const innerBeamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending });
+    const innerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 14.0, 12), innerBeamMat);
+    innerBeam.position.set(x, y + 6.8, z);
+    scene.add(innerBeam);
+    tb.fx.push({ mesh: innerBeam, mat: innerBeamMat, vx: 0, vy: 0, vz: 0, life: 0.52, maxLife: 0.52, grow: 1.8, ring: false });
+
+    // 5. Ledakan 30 Kristal & Bintang Sihir Tarot (memancar + pusaran naik ke langit!)
+    for (let i = 0; i < 30; i++) {
+      const ang = (i / 30) * Math.PI * 2 + Math.random() * 0.25;
+      const spd = 4.5 + Math.random() * 8.5;
+      const col = i % 3 === 0 ? def.hex : (i % 3 === 1 ? 0xffffff : 0xfef08a);
+      const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.98, depthWrite: false, blending: THREE.AdditiveBlending });
+      const sp = new THREE.Mesh(new THREE.OctahedronGeometry(i % 2 === 0 ? 0.24 : 0.14, 0), m);
+      sp.position.set(x, y + 1.15, z);
       scene.add(sp);
       tb.fx.push({
         mesh: sp, mat: m,
         vx: Math.cos(ang) * spd,
-        vy: 3.0 + Math.random() * 5.2,
+        vy: 3.8 + Math.random() * 7.2,
         vz: Math.sin(ang) * spd,
-        life: 0.62, maxLife: 0.62, grow: 0, ring: false
+        life: 0.82, maxLife: 0.82, grow: 0, ring: false
       });
     }
 
@@ -720,6 +733,26 @@
     );
   }
 
+  // Flash kilatan sihir tipis di pinggir layar saat transformasi & ledakan Tarot
+  let flashEl = document.getElementById('nbTarotFlash');
+  if (!flashEl && typeof document !== 'undefined' && document.body) {
+    flashEl = document.createElement('div');
+    flashEl.id = 'nbTarotFlash';
+    flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;transition:opacity 0.22s ease-out';
+    document.body.appendChild(flashEl);
+  }
+  function triggerTarotFlash(colorCss, peakOp) {
+    if (!flashEl) return;
+    flashEl.style.background = 'radial-gradient(circle at center, transparent 36%, ' + (colorCss || '#f0b95a') + ' 100%)';
+    flashEl.style.transition = 'none';
+    flashEl.style.opacity = String(peakOp || 0.42);
+    requestAnimationFrame(() => {
+      if (!flashEl) return;
+      flashEl.style.transition = 'opacity 0.34s ease-out';
+      flashEl.style.opacity = '0';
+    });
+  }
+
   function createMagicSigilMesh(def, radiusScale) {
     const grp = new THREE.Group();
     const s = radiusScale || 1.0;
@@ -740,40 +773,48 @@
     const cGold = 0xfef08a;
     const cCore = 0xffffff;
 
-    // Outer arcane ring
-    const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.56 * s, 0.66 * s, 32), mkMat(cMain, 0.92));
+    // 1. Lingkaran Rune Luar Ganda (glow besar & dramatis!)
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.76 * s, 0.92 * s, 36), mkMat(cMain, 0.95));
     grp.add(outerRing);
+    const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(0.95 * s, 0.038 * s, 6, 36), mkMat(cGold, 0.92));
+    grp.add(outerHalo);
+    const softAura = new THREE.Mesh(new THREE.CircleGeometry(0.92 * s, 28), mkMat(cMain, 0.16));
+    grp.add(softAura);
 
-    // Thin golden halo
-    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.68 * s, 0.024 * s, 6, 32), mkMat(cGold, 0.85));
-    grp.add(haloRing);
-
-    // Inner rune ring (counter-rotating)
+    // 2. Lapisan Tengah: Bintang 8-Sudut (Octagram) + Hexagram Berputar Berlawanan!
     const innerGrp = new THREE.Group();
-    const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.30 * s, 0.37 * s, 24), mkMat(cGold, 0.88));
-    innerGrp.add(innerRing);
+    const midRing = new THREE.Mesh(new THREE.RingGeometry(0.46 * s, 0.56 * s, 28), mkMat(cGold, 0.90));
+    innerGrp.add(midRing);
 
-    // Hexagram / 2 overlapping mystical triangles
-    const tri1 = new THREE.Mesh(new THREE.RingGeometry(0.38 * s, 0.54 * s, 3), mkMat(cMain, 0.84));
-    const tri2 = new THREE.Mesh(new THREE.RingGeometry(0.38 * s, 0.54 * s, 3), mkMat(cGold, 0.80));
+    const sq1 = new THREE.Mesh(new THREE.RingGeometry(0.56 * s, 0.74 * s, 4), mkMat(cMain, 0.88));
+    const sq2 = new THREE.Mesh(new THREE.RingGeometry(0.56 * s, 0.74 * s, 4), mkMat(cGold, 0.85));
+    sq2.rotation.z = Math.PI / 4;
+    innerGrp.add(sq1);
+    innerGrp.add(sq2);
+
+    const tri1 = new THREE.Mesh(new THREE.RingGeometry(0.28 * s, 0.44 * s, 3), mkMat(cCore, 0.86));
+    const tri2 = new THREE.Mesh(new THREE.RingGeometry(0.28 * s, 0.44 * s, 3), mkMat(cMain, 0.86));
     tri2.rotation.z = Math.PI;
     innerGrp.add(tri1);
     innerGrp.add(tri2);
     grp.add(innerGrp);
 
-    // 6 orbiting arcane rune nodes around the perimeter
-    for (let i = 0; i < 6; i++) {
-      const ang = (i / 6) * Math.PI * 2;
-      const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.055 * s, 0), mkMat(i % 2 === 0 ? cCore : cMain, 0.95));
-      node.position.set(Math.cos(ang) * 0.62 * s, Math.sin(ang) * 0.62 * s, 0);
+    // 3. 8 Kristal Rune Mengorbit di Keliling Mandala
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.08 * s, 0), mkMat(i % 2 === 0 ? cCore : cGold, 0.96));
+      node.position.set(Math.cos(ang) * 0.86 * s, Math.sin(ang) * 0.86 * s, 0);
       grp.add(node);
     }
 
-    // Glowing arcane crystal core
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.16 * s, 0), mkMat(cCore, 0.95));
+    // 4. Inti Kristal Arcana Berkilau + Halo Miring 3D
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * s, 0), mkMat(cCore, 0.98));
     grp.add(core);
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.34 * s, 0.028 * s, 6, 20), mkMat(cMain, 0.90));
+    coreRing.rotation.x = Math.PI / 3;
+    grp.add(coreRing);
 
-    grp.userData = { innerGrp, core, mats, isSigil: true };
+    grp.userData = { innerGrp, core, coreRing, mats, isSigil: true };
     return grp;
   }
 
@@ -860,6 +901,7 @@
     disposeMeshSafe(a.fpCard);
     disposeMeshSafe(a.worldCard);
     disposeMeshSafe(a.handSigil);
+    disposeMeshSafe(a.linkBeam);
     if (!a.launched && a.worldSigil) disposeMeshSafe(a.worldSigil);
     resetBookPose();
   }
@@ -872,10 +914,10 @@
     // 2) 0.18 - 0.34s : Lempar kartu melayang ke depan, tangan satunya mulai membentuk pola sihir
     // 3) 0.34 - 0.66s : Tangan satunya menggambar pola sihir -> Kartu berubah menjadi Pola Sihir 3D
     // 4) 0.66s        : Pola Sihir meluncur cepat ke arah musuh!
-    const DRAW_END = 0.18;
-    const TOSS_END = 0.34;
-    const MORPH_END = 0.66;
-    const RECOVER_END = 0.82;
+    const DRAW_END = 0.20;
+    const TOSS_END = 0.42;
+    const MORPH_END = 0.88;
+    const RECOVER_END = 1.06;
     a.elapsed += dt;
 
     const def = CARD_DEFS[a.key] || CARD_DEFS.tower;
@@ -960,80 +1002,108 @@
       return;
     }
 
-    // Transisi Fase 2 -> Fase 3: Munculkan Pola Sihir 3D di posisi kartu melayang!
+    // Transisi Fase 2 -> Fase 3: Munculkan Mandala Pola Sihir 3D + Sinar Energi dari Tangan ke Kartu!
     if (!a.sigilSpawned) {
       a.sigilSpawned = true;
       playTarotSfx('sigil');
-      const wSigil = createMagicSigilMesh(def, 0.96);
-      wSigil.position.set(px + fx * 1.70, py + 1.46, pz + fz * 1.70);
-      wSigil.scale.setScalar(0.15);
+      triggerTarotFlash(def.color || '#f0b95a', 0.24);
+      const wSigil = createMagicSigilMesh(def, 1.22);
+      wSigil.position.set(px + fx * 2.05, py + 1.52, pz + fz * 2.05);
+      wSigil.scale.setScalar(0.18);
       scene.add(wSigil);
       a.worldSigil = wSigil;
-      for (let i = 0; i < 6; i++) {
-        spawnMagicSpark(px + fx * 1.70, py + 1.46, pz + fz * 1.70, i % 2 === 0 ? def.hex : 0xfef08a, 2.2, 0.08, 0.28);
+
+      // Sinar energi penghubung dari pola tangan kiri ke kartu yang berubah jadi Mandala!
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: def.hex, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.085, 1.35, 10), beamMat);
+      beam.rotation.x = Math.PI / 2;
+      scene.add(beam);
+      a.linkBeam = beam;
+
+      for (let i = 0; i < 12; i++) {
+        spawnMagicSpark(px + fx * 2.05, py + 1.52, pz + fz * 2.05, i % 2 === 0 ? def.hex : 0xffffff, 3.2, 0.11, 0.36);
       }
     }
 
-    // FASE 3: Tangan satunya membuat pola sihir -> Kartu berubah menjadi Pola Sihir 3D!
+    // FASE 3: Tangan satunya membuat pola sihir -> Sinar energi menyalur -> Kartu berubah jadi Mandala Sihir 3D!
     if (a.elapsed < MORPH_END) {
       const u = (a.elapsed - TOSS_END) / (MORPH_END - TOSS_END);
       const ease = 1 - Math.pow(1 - u, 2);
-      const tx = px + fx * 1.70;
-      const ty = py + 1.46 + Math.sin(u * Math.PI) * 0.08;
-      const tz = pz + fz * 1.70;
+      const tx = px + fx * 2.05;
+      const ty = py + 1.52 + Math.sin(u * Math.PI) * 0.12;
+      const tz = pz + fz * 2.05;
+      const rx = Math.cos(yAng), rz = -Math.sin(yAng);
 
-      // Tangan satunya menggambar pola melingkar di depan tubuh
+      // Tangan satunya menggambar pola melingkar bercahaya di depan tubuh
+      const traceAng = u * Math.PI * 2.5;
+      const hx = px + fx * 0.88 + rx * (-0.24 + Math.cos(traceAng) * 0.22);
+      const hy = py + 1.50 + Math.sin(traceAng) * 0.22;
+      const hz = pz + fz * 0.88 + rz * (-0.24 + Math.cos(traceAng) * 0.22);
       if (a.handSigil) {
-        const rx = Math.cos(yAng), rz = -Math.sin(yAng);
-        const traceAng = u * Math.PI * 2;
-        const offX = -0.22 + Math.cos(traceAng) * 0.16;
-        const offY = 1.48 + Math.sin(traceAng) * 0.16;
-        a.handSigil.position.set(px + fx * 0.78 + rx * offX, py + offY, pz + fz * 0.78 + rz * offX);
-        a.handSigil.rotation.set(0, yAng, u * 10.0);
+        a.handSigil.position.set(hx, hy, hz);
+        a.handSigil.rotation.set(0, yAng, u * 12.0);
+        a.handSigil.scale.setScalar(0.55 + Math.sin(u * Math.PI) * 0.35);
         if (a.handSigil.userData && a.handSigil.userData.innerGrp) {
-          a.handSigil.userData.innerGrp.rotation.z = -u * 14.0;
+          a.handSigil.userData.innerGrp.rotation.z = -u * 18.0;
         }
       }
 
-      // Kartu berputar kencang lalu mengecil terserap menjadi Pola Sihir!
+      // Sinar energi menyambung dari pola tangan ke Mandala kartu!
+      if (a.linkBeam) {
+        a.linkBeam.position.set((hx + tx) * 0.5, (hy + ty) * 0.5, (hz + tz) * 0.5);
+        a.linkBeam.rotation.set(Math.PI / 2, yAng, 0);
+        const pulse = 0.75 + Math.sin(u * Math.PI * 6) * 0.35;
+        a.linkBeam.scale.set(pulse, 1.0, pulse);
+      }
+
+      // Kartu berputar hiper-cepat lalu terserap ke inti Mandala!
       if (a.worldCard) {
         a.worldCard.position.set(tx, ty, tz);
-        a.worldCard.rotation.y += dt * (16 + u * 26);
-        const cardScale = Math.max(0.01, 1 - ease * 0.98);
+        a.worldCard.rotation.y += dt * (20 + u * 34);
+        const cardScale = Math.max(0.01, 1.25 - ease * 1.24);
         a.worldCard.scale.setScalar(cardScale);
-        if (u > 0.85) a.worldCard.visible = false;
+        if (u > 0.82) a.worldCard.visible = false;
       }
 
-      // Pola Sihir 3D membesar & berputar megah menggantikan kartu!
+      // Mandala Sihir 3D membesar megah menggantikan kartu!
       if (a.worldSigil) {
         a.worldSigil.position.set(tx, ty, tz);
-        a.worldSigil.rotation.set(0, yAng, u * 6.5);
-        const sPop = 0.18 + ease * 0.92 + Math.sin(u * Math.PI) * 0.14;
+        a.worldSigil.rotation.set(0, yAng, u * 8.5);
+        const sPop = 0.20 + ease * 1.15 + Math.sin(u * Math.PI) * 0.18;
         a.worldSigil.scale.setScalar(sPop);
         if (a.worldSigil.userData && a.worldSigil.userData.innerGrp) {
-          a.worldSigil.userData.innerGrp.rotation.z = -u * 11.0;
+          a.worldSigil.userData.innerGrp.rotation.z = -u * 15.0;
         }
         if (a.worldSigil.userData && a.worldSigil.userData.core) {
-          a.worldSigil.userData.core.rotation.x += dt * 9;
-          a.worldSigil.userData.core.rotation.y += dt * 11;
+          a.worldSigil.userData.core.rotation.x += dt * 12;
+          a.worldSigil.userData.core.rotation.y += dt * 15;
+        }
+        if (a.worldSigil.userData && a.worldSigil.userData.coreRing) {
+          a.worldSigil.userData.coreRing.rotation.y += dt * 14;
         }
       }
 
-      if (Math.random() < 0.45) {
-        spawnMagicSpark(tx + (Math.random() - 0.5) * 0.5, ty + (Math.random() - 0.5) * 0.5, tz + (Math.random() - 0.5) * 0.5, Math.random() < 0.5 ? def.hex : 0xfef08a, 1.5, 0.065, 0.24);
+      // Pusaran partikel berkilau deras saat transformasi
+      if (Math.random() < 0.85) {
+        spawnMagicSpark(tx + (Math.random() - 0.5) * 0.9, ty + (Math.random() - 0.5) * 0.9, tz + (Math.random() - 0.5) * 0.9, Math.random() < 0.45 ? def.hex : (Math.random() < 0.5 ? 0xfef08a : 0xffffff), 2.4, 0.095, 0.32);
       }
       return;
     }
 
-    // FASE 4: Luncurkan Pola Sihir 3D ke musuh!
+    // FASE 4: Luncurkan Mandala Sihir 3D raksasa ke musuh!
     if (!a.launched) {
       a.launched = true;
       disposeMeshSafe(a.worldCard);
       disposeMeshSafe(a.handSigil);
+      disposeMeshSafe(a.linkBeam);
       a.worldCard = null;
       a.handSigil = null;
-      const launchPos = a.worldSigil ? a.worldSigil.position.clone() : new THREE.Vector3(px + fx * 1.70, py + 1.46, pz + fz * 1.70);
-      if (a.worldSigil) a.worldSigil.scale.setScalar(1.0);
+      a.linkBeam = null;
+      triggerTarotFlash(def.color || '#f0b95a', 0.30);
+      const launchPos = a.worldSigil ? a.worldSigil.position.clone() : new THREE.Vector3(px + fx * 2.05, py + 1.52, pz + fz * 2.05);
+      if (a.worldSigil) a.worldSigil.scale.setScalar(1.18);
       launchTarotProjectile(a.key, a.worldSigil, launchPos, yAng);
       a.worldSigil = null;
     }
@@ -1543,15 +1613,24 @@
         pr.mesh.userData.innerGrp.rotation.z -= dt * 24;
       }
       pr.trailT = (pr.trailT || 0) + dt;
-      if (pr.trailT >= 0.028) {
+      if (pr.trailT >= 0.022) {
         pr.trailT = 0;
-        spawnMagicSpark(
-          pr.mesh.position.x + (Math.random() - 0.5) * 0.28,
-          pr.mesh.position.y + (Math.random() - 0.5) * 0.28,
-          pr.mesh.position.z + (Math.random() - 0.5) * 0.28,
-          Math.random() < 0.65 ? (pr.hex || 0xf0b95a) : 0xfef08a,
-          1.2, 0.075, 0.26
-        );
+        for (let s = 0; s < 2; s++) {
+          spawnMagicSpark(
+            pr.mesh.position.x + (Math.random() - 0.5) * 0.55,
+            pr.mesh.position.y + (Math.random() - 0.5) * 0.55,
+            pr.mesh.position.z + (Math.random() - 0.5) * 0.55,
+            s === 0 ? (pr.hex || 0xf0b95a) : 0xffffff,
+            1.8, 0.10, 0.34
+          );
+        }
+        // Jejak cincin sihir tipis tertinggal di udara saat Mandala meluncur!
+        const trMat = new THREE.MeshBasicMaterial({ color: pr.hex || 0xf0b95a, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+        const trRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.44, 18), trMat);
+        trRing.position.set(pr.mesh.position.x, pr.mesh.position.y, pr.mesh.position.z);
+        trRing.rotation.set(0, pr.mesh.rotation.y, 0);
+        scene.add(trRing);
+        tb.fx.push({ mesh: trRing, mat: trMat, vx: 0, vy: 0, vz: 0, life: 0.26, maxLife: 0.26, grow: 2.2, ring: true });
       }
 
       let hit = pr.life <= 0 || (st === 'play' && typeof mBlk === 'function' && mBlk(pr.mesh.position.x, pr.mesh.position.z));
@@ -1770,7 +1849,7 @@
 
   const dailyCss = document.createElement('style');
   dailyCss.textContent = `
-    #bDailyEvent{position:fixed;left:calc(env(safe-area-inset-left,0px) + 16px);top:calc(env(safe-area-inset-top,0px) + 204px);height:28px;padding:0 11px;border-radius:14px;border:1.5px solid #fbbf24aa;background:rgba(22,16,12,.88);color:#fde68a;font:inherit;font-size:11.5px;font-weight:700;z-index:7;cursor:pointer;display:none;align-items:center;gap:6px;white-space:nowrap;user-select:none;-webkit-user-select:none}
+    #bDailyEvent{position:fixed;left:calc(env(safe-area-inset-left,0px) + 136px);top:calc(env(safe-area-inset-top,0px) + 106px);height:28px;padding:0 11px;border-radius:14px;border:1.5px solid #fbbf24aa;background:rgba(22,16,12,.88);color:#fde68a;font:inherit;font-size:11.5px;font-weight:700;z-index:7;cursor:pointer;display:none;align-items:center;gap:6px;white-space:nowrap;user-select:none;-webkit-user-select:none}
     #bDailyEvent:active{transform:scale(.95)}
     #bDailyDot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399;display:none}
     #nbDailyModal{position:fixed;inset:0;z-index:38;background:rgba(8,8,12,.86);display:none;align-items:center;justify-content:center;padding:14px}
@@ -1835,10 +1914,13 @@
     dailyState.claimed[m.id] = true;
     saveDailyState();
 
-    if (typeof SV !== 'undefined' && SV) {
+    if (typeof window.gain === 'function') {
+      window.gain(m.xp || 0, m.mat || 0, m.es || 0);
+    } else if (typeof SV !== 'undefined' && SV) {
       SV.xp = (SV.xp || 0) + (m.xp || 0);
       SV.mat = (SV.mat || 0) + (m.mat || 0);
       SV.es = (SV.es || 0) + (m.es || 0);
+      if (typeof window.__nbSyncAc === 'function') window.__nbSyncAc();
       if (typeof window.persist === 'function') window.persist(false);
       if (typeof window.hud === 'function') window.hud();
     }

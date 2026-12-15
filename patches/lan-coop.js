@@ -1071,6 +1071,7 @@
   function triggerDash() {
     const nowMs = performance.now();
     if (dashState.lastTrigAt && nowMs - dashState.lastTrigAt < 450) return;
+    if (lan.modalOpen || (aiLogModal && aiLogModal.style.display === 'flex')) return;
     const st = typeof state !== 'undefined' ? state : 'idle';
     if (st !== 'hub' && st !== 'play' && st !== 'dom') return;
     if (dashState.cd > 0 || dashState.t > 0) return;
@@ -1102,12 +1103,12 @@
     playDashSfx();
   }
 
-  // Anti Auto-Dash & Anti Double-Dash: hanya aktif saat tap jari yang disengaja (bukan geser kamera!)
+  // Multi-touch friendly (tetap bisa Dash saat jari kiri pegang Joystick!) + Anti Auto-Dash (abaikan geseran kamera)
   let dashTap = null;
   bDash.addEventListener('pointerdown', e => {
-    if (e.isPrimary === false) return;
     e.preventDefault();
     e.stopPropagation();
+    try { if (bDash.setPointerCapture) bDash.setPointerCapture(e.pointerId); } catch (err) {}
     dashTap = { id: e.pointerId, x: e.clientX || 0, y: e.clientY || 0, at: performance.now() };
   }, { passive: false });
   bDash.addEventListener('pointerup', e => {
@@ -1117,12 +1118,14 @@
     dashTap = null;
     e.preventDefault();
     e.stopPropagation();
-    if (dist <= 18 && dur <= 350) {
+    try { if (bDash.releasePointerCapture) bDash.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (dist <= 16 && dur <= 340) {
       triggerDash();
     }
     try { bDash.blur(); } catch (err) {}
   }, { passive: false });
-  bDash.addEventListener('pointercancel', () => { dashTap = null; });
+  bDash.addEventListener('pointercancel', e => { if (dashTap && e.pointerId === dashTap.id) dashTap = null; });
+  bDash.addEventListener('pointerleave', e => { if (dashTap && e.pointerId === dashTap.id) dashTap = null; });
   addEventListener('keydown', e => {
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -1701,19 +1704,19 @@
           <button type="button" class="lanBtn dan" id="nbAiLogReset">Reset Datalog</button>
           <button type="button" class="lanBtn pri" id="nbAiLogOk">Tutup</button>
         </div>`;
-      document.getElementById('nbAiLogReset').onclick = () => {
+      const _rstBtn = document.getElementById('nbAiLogReset'); if (_rstBtn) _rstBtn.onclick = () => {
         Object.assign(aiDatalog, defaultAiDatalog());
         aiState.learn = aiDatalog.xpLearn;
         saveAiDatalog(true);
         toast('Datalog AI direset ke awal.');
         openAiLogModal();
       };
-      document.getElementById('nbAiLogOk').onclick = () => { aiLogModal.style.display = 'none'; };
+      const _okBtn = document.getElementById('nbAiLogOk'); if (_okBtn) _okBtn.onclick = () => { aiLogModal.style.display = 'none'; };
     }
     aiLogModal.style.display = 'flex';
   }
   aiBadge.onclick = openAiLogModal;
-  document.getElementById('nbAiLogClose').onclick = () => { aiLogModal.style.display = 'none'; };
+  const _clsBtn = document.getElementById('nbAiLogClose'); if (_clsBtn) _clsBtn.onclick = () => { aiLogModal.style.display = 'none'; };
   aiLogModal.addEventListener('click', e => { if (e.target === aiLogModal) aiLogModal.style.display = 'none'; });
 
   if (cfgBox && !document.getElementById('nbAiLogCfgBtn')) {
@@ -1722,7 +1725,7 @@
     aiRow.style.marginTop = '8px';
     aiRow.innerHTML = `<button id="nbAiLogCfgBtn" type="button" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid #5eead4aa;background:#142228;color:#5eead4;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer">📊 Buka Datalog Pemain &amp; AI Adaptif</button>`;
     cfgBox.appendChild(aiRow);
-    document.getElementById('nbAiLogCfgBtn').onclick = openAiLogModal;
+    const _cfgBtn = document.getElementById('nbAiLogCfgBtn'); if (_cfgBtn) _cfgBtn.onclick = openAiLogModal;
   }
 
   // Wrap window.hurt & window.zBossHit agar setiap Tingkat (9 -> 1) terasa makin menantang!
