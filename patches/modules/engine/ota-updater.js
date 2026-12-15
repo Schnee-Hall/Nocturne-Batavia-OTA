@@ -129,30 +129,41 @@
   function claimEventReward(ev) {
     if (!ev || !ev.id || !ev.reward || isClaimed(ev.id)) return;
     const rw = ev.reward;
-    if ((rw.grantAllCards || (Array.isArray(rw.cards) && rw.cards.length)) && !(NB.fn && typeof NB.fn.grantTarotCards === 'function')) {
+    const grantFn = (typeof window.__nbGrantAllTarotCards === 'function')
+      ? window.__nbGrantAllTarotCards
+      : (NB.fn && typeof NB.fn.grantTarotCards === 'function' ? NB.fn.grantTarotCards : null);
+
+    const wantsCards = Boolean(rw.grantAllCards || (Array.isArray(rw.cards) && rw.cards.length));
+    if (wantsCards && !grantFn) {
       toast('⚡ Tekan "Terapkan Update" di Pengaturan (atau tutup & buka ulang game) dulu sebelum klaim kartu!');
       return;
     }
+
+    let cardsAdded = 0;
+    if (wantsCards && grantFn) {
+      try {
+        cardsAdded = rw.grantAllCards ? grantFn('all_glb') : grantFn(rw.cards);
+      } catch (_) {}
+    }
+
     const xp = Math.max(0, Math.min(2000, Number(rw.xp) || 0));
     const mat = Math.max(0, Math.min(50, Number(rw.mat) || 0));
     const es = Math.max(0, Math.min(25, Number(rw.es) || 0));
     markClaimed(ev.id);
-    if (typeof window.__origGain === 'function') {
-      window.__origGain(xp, mat, es);
-    } else if (typeof window.gain === 'function') {
-      window.gain(xp, mat, es);
-    } else if (typeof SV !== 'undefined' && SV) {
-      SV.xp = (SV.xp || 0) + xp;
-      SV.mat = (SV.mat || 0) + mat;
-      SV.es = (SV.es || 0) + es;
-      if (typeof window.hud === 'function') window.hud();
-    }
-    let cardsAdded = 0;
-    if (NB.fn && typeof NB.fn.grantTarotCards === 'function') {
-      if (rw.grantAllCards) cardsAdded = NB.fn.grantTarotCards('all_glb');
-      else if (Array.isArray(rw.cards) && rw.cards.length) cardsAdded = NB.fn.grantTarotCards(rw.cards);
-    }
-    if (typeof window.persist === 'function') window.persist(true);
+    try {
+      if (typeof window.__origGain === 'function') {
+        window.__origGain(xp, mat, es);
+      } else if (typeof window.gain === 'function') {
+        window.gain(xp, mat, es);
+      } else if (typeof SV !== 'undefined' && SV) {
+        SV.xp = (SV.xp || 0) + xp;
+        SV.mat = (SV.mat || 0) + mat;
+        SV.es = (SV.es || 0) + es;
+        if (typeof window.hud === 'function') window.hud();
+      }
+    } catch (_) {}
+    try { if (typeof window.persist === 'function') window.persist(true); } catch (_) {}
+
     const parts = [];
     if (cardsAdded > 0) parts.push('+' + cardsAdded + ' Kartu Tarot 3D');
     if (xp > 0) parts.push('+' + xp + ' EXP');

@@ -885,6 +885,7 @@
         <div class="tbPage">
           <h3><span>Kartu Dipilih &amp; Tangan</span><span class="tbBadge" id="tbHoldTag">Senjata</span></h3>
           <div class="tbDetailBox" id="tbDetail"></div>
+          <button class="tbHoldBtn" id="tbGiveawayBtn" style="display:none;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;border-color:#fde68a">🎁 Klaim Giveaway 10 Kartu 3D</button>
           <button class="tbHoldBtn" id="tbHoldBtn">Pegang Buku Tarot</button>
           <h3 style="margin-top:4px"><span>Catatan Efek Kartu</span></h3>
           <div class="tbGuideList" id="tbGuide"></div>
@@ -986,6 +987,29 @@
     holdBtn.classList.toggle('bookOn', isBook);
     holdBtn.textContent = isBook ? 'Beralih ke Senjata (Lepas Buku)' : 'Pegang Buku Tarot di Tangan Kiri';
 
+    const gvBtn = document.getElementById('tbGiveawayBtn');
+    if (gvBtn) {
+      const ev = window.__nbOtaEvent;
+      const canGv = !!(ev && ev.id && ev.reward && ev.reward.grantAllCards);
+      const gvKey = canGv ? ('nb_tarot_gv_done_' + ev.id) : '';
+      let gvDone = false;
+      try { gvDone = !!(gvKey && localStorage.getItem(gvKey)); } catch (_) {}
+      const missingCards = GLB_CARD_KEYS.some(k => arr.indexOf(k) === -1);
+      if (canGv && (!gvDone || missingCards)) {
+        gvBtn.style.display = 'block';
+        gvBtn.textContent = '🎁 Klaim Giveaway 10 Kartu 3D (' + (ev.title || 'Event 1 Jam') + ')';
+        gvBtn.onclick = () => {
+          const added = window.__nbGrantAllTarotCards('all_glb');
+          try { if (gvKey) localStorage.setItem(gvKey, String(Date.now())); } catch (_) {}
+          renderBookModal();
+          refreshHudButtons();
+          toast(added > 0 ? ('🎁 Giveaway diklaim! +' + added + ' Kartu Tarot 3D masuk ke Buku Tarot!') : '✓ Semua 10 Kartu Tarot 3D sudah ada di Brankas!');
+        };
+      } else {
+        gvBtn.style.display = 'none';
+      }
+    }
+
     const guide = document.getElementById('tbGuide');
     if (!guide.dataset.ready) {
       guide.dataset.ready = '1';
@@ -1059,7 +1083,7 @@
 
   const NB_REF = window.NB = window.NB || { fn: {}, G: {}, W: {} };
   NB_REF.fn = NB_REF.fn || {};
-  NB_REF.fn.grantTarotCards = function (listOrMode) {
+  window.__nbGrantAllTarotCards = NB_REF.fn.grantTarotCards = function (listOrMode) {
     const arr = ensureBookData();
     if (!arr) return 0;
     const keys = (listOrMode === 'all_glb')

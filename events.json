@@ -1,16 +1,16 @@
 {
   "channel": "original",
-  "version": "1.0.3",
-  "updatedAt": "2026-12-15T13:55:58+07:00",
+  "version": "1.0.4",
+  "updatedAt": "2026-12-15T14:13:53+07:00",
   "events": [
     {
-      "id": "hujan-kartu-tarot-giveaway-v2",
+      "id": "hujan-kartu-tarot-giveaway-v3",
       "enabled": true,
       "icon": "🃏",
       "title": "Giveaway 10 Kartu Tarot (1 Jam)",
-      "description": "Giveaway kilat 1 jam! Langsung klik Klaim Hadiah untuk mendapatkan SEMUA 10 Kartu Tarot 3D (Zepharion s/d Xaldris) gratis ke Buku Tarot!",
+      "description": "Giveaway kilat 1 jam! Langsung klik Klaim Hadiah (di sini atau langsung di dalam Buku Tarot) untuk mendapatkan SEMUA 10 Kartu Tarot 3D gratis!",
       "startAt": "2026-12-15T13:40:00+07:00",
-      "endAt": "2026-12-15T15:15:00+07:00",
+      "endAt": "2026-12-15T15:30:00+07:00",
       "xpMult": 2,
       "matMult": 2,
       "esMult": 1,
