@@ -1,7 +1,7 @@
 {
   "channel": "original",
-  "version": "1.0.2",
-  "updatedAt": "2026-12-15T13:48:10+07:00",
+  "version": "1.0.3",
+  "updatedAt": "2026-12-15T13:55:58+07:00",
   "notes": "Original Live OTA manifest (13 patch file).",
   "files": [
     {
@@ -79,8 +79,8 @@
     {
       "path": "modules/engine/ota-updater.js",
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/engine/ota-updater.js",
-      "sha256": "218cbe7bb5faf7a849a846c0e6890edeffc814a0359a39e2d51b69f24004af71",
-      "size": 14188
+      "sha256": "e258cfb18332ebb08ecba6ab6314960695e5d45f3ab5a89fa6164b4ecfa08233",
+      "size": 14460
     }
   ]
 }

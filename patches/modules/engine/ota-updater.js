@@ -129,6 +129,10 @@
   function claimEventReward(ev) {
     if (!ev || !ev.id || !ev.reward || isClaimed(ev.id)) return;
     const rw = ev.reward;
+    if ((rw.grantAllCards || (Array.isArray(rw.cards) && rw.cards.length)) && !(NB.fn && typeof NB.fn.grantTarotCards === 'function')) {
+      toast('⚡ Tekan "Terapkan Update" di Pengaturan (atau tutup & buka ulang game) dulu sebelum klaim kartu!');
+      return;
+    }
     const xp = Math.max(0, Math.min(2000, Number(rw.xp) || 0));
     const mat = Math.max(0, Math.min(50, Number(rw.mat) || 0));
     const es = Math.max(0, Math.min(25, Number(rw.es) || 0));
