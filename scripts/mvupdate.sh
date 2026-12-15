@@ -410,7 +410,7 @@ opt_status() {
   echo ""
   if [ -d "$MAIN_REPO/.git" ]; then
     echo "--- BETA APK Repo (~/nocturne) ---"
-    git -C "$MAIN_REPO" log -1 --oneline
+    git --no-pager -C "$MAIN_REPO" log -1 --oneline
   fi
   pause_enter
 }
