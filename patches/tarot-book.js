@@ -1,9 +1,9 @@
-/* Nocturne Batavia — Buku Kartu Tarot Limited (0,1% Drop Kill, Permanen Selama Belum Dipakai), Tangan Bergantian, Animasi Lempar, & Hologram Perisai */
+/* Nocturne Batavia — Buku Kartu Tarot Limited (10% Drop Kill, Permanen Selama Belum Dipakai), Tangan Bergantian, Animasi Lempar, & Hologram Perisai */
 (() => {
   'use strict';
 
-  const MAX_SLOTS = 12;
-  const DROP_CHANCE = 0.001; // 0,1% peluang drop saat membunuh musuh/bos (super limited)
+  const MAX_SLOTS = 14;
+  const DROP_CHANCE = 0.10; // 10% peluang drop saat membunuh musuh/bos
   const VAULT_KEY = 'nb_tarot_vault_v1';
 
   const CARD_DEFS = {
@@ -241,7 +241,7 @@
       if (arr[i] && CARD_DEFS[arr[i]]) filled.push(i);
     }
     if (!filled.length) {
-      toast('Buku Tarot kosong! Kalahkan musuh/bos untuk peluang drop 0,1% Kartu Limited.');
+      toast('Buku Tarot kosong! Kalahkan musuh/bos untuk peluang drop 10% Kartu Limited.');
       return;
     }
     const cur = getActiveSlot();
@@ -757,7 +757,7 @@
     }
     const slot = getActiveSlot();
     if (slot < 0) {
-      toast('Buku Tarot kosong! Kalahkan musuh/bos untuk peluang drop 0,1% Kartu Limited.');
+      toast('Buku Tarot kosong! Kalahkan musuh/bos untuk peluang drop 10% Kartu Limited.');
       return;
     }
 
@@ -873,8 +873,8 @@
       <div class="tbHead">
         <img src="tarot-book.png" alt="Buku Tarot">
         <div>
-          <h2>Buku Kartu Tarot <span class="tbBadge tbRare">LIMITED • 0,1% Drop</span></h2>
-          <div class="tbSub">Kartu <b>tersimpan permanen</b> dan tidak akan hilang selama belum dipakai. Hanya bisa diperoleh dari kill musuh/bos dengan peluang <b>0,1%</b>.</div>
+          <h2>Buku Kartu Tarot <span class="tbBadge tbRare">LIMITED • 10% Drop</span></h2>
+          <div class="tbSub">Kartu <b>tersimpan permanen</b> dan tidak akan hilang selama belum dipakai. Hanya bisa diperoleh dari kill musuh/bos dengan peluang <b>10%</b>.</div>
         </div>
       </div>
       <div class="tbPages">
@@ -975,7 +975,7 @@
     } else {
       detail.innerHTML = `
         <div style="font-weight:700;font-size:12.5px;color:#cfc2a4;margin-bottom:3px">Belum Ada Kartu Limited</div>
-        <div class="tbSub">Kalahkan hantu atau bos untuk peluang drop <b>0,1%</b>. Kartu yang sudah didapat tersimpan permanen sampai dipakai.</div>
+        <div class="tbSub">Kalahkan hantu atau bos untuk peluang drop <b>10%</b>. Kartu yang sudah didapat tersimpan permanen sampai dipakai.</div>
       `;
     }
 
@@ -1059,6 +1059,27 @@
 
   const NB_REF = window.NB = window.NB || { fn: {}, G: {}, W: {} };
   NB_REF.fn = NB_REF.fn || {};
+  NB_REF.fn.grantTarotCards = function (listOrMode) {
+    const arr = ensureBookData();
+    if (!arr) return 0;
+    const keys = (listOrMode === 'all_glb')
+      ? GLB_CARD_KEYS.slice()
+      : (listOrMode === 'all' ? CARD_KEYS.slice() : (Array.isArray(listOrMode) ? listOrMode : []));
+    let added = 0;
+    for (let k = 0; k < keys.length; k++) {
+      const key = keys[k];
+      if (!CARD_DEFS[key]) continue;
+      if (arr.indexOf(key) !== -1) continue; // sudah punya kartu ini
+      if (storeCardInBook(key)) added++;
+    }
+    if (added > 0) {
+      playTarotSfx('drop');
+      refreshHudButtons();
+      if (tb.open) renderBookModal();
+    }
+    return added;
+  };
+
   NB_REF.fn.applyCardAnimPose = function (armRNode, armLNode) {
     // 1. Animasi tangan mengambil Kartu Pagi (reach & angkat kartu emas dengan mulus!)
     if (pickupAnimT > 0) {

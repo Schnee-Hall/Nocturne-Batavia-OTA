@@ -1,8 +1,8 @@
 {
   "channel": "original",
-  "version": "1.0.1",
-  "updatedAt": "2026-12-15T13:26:37+07:00",
-  "notes": "Original Live OTA manifest (12 patch file).",
+  "version": "1.0.2",
+  "updatedAt": "2026-12-15T13:48:10+07:00",
+  "notes": "Original Live OTA manifest (13 patch file).",
   "files": [
     {
       "path": "glb-loader.js",
@@ -13,8 +13,8 @@
     {
       "path": "tarot-book.js",
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/tarot-book.js",
-      "sha256": "5eff8e9fdf8a8aa13ff6cd0dfd2034d3f59c7e5f1eb654d7d5916c65aefb34bf",
-      "size": 55651
+      "sha256": "5f739c94727507da614ea3bc0617be45da0608870ff7f3d623627a4d203e631b",
+      "size": 56301
     },
     {
       "path": "models/cards/card_01_Zepharion.glb",
@@ -75,6 +75,12 @@
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_10_Xaldris.glb",
       "sha256": "7f7e60899d6180e5ff00155d8b0ea31edb9f2e503edb71f8050806986c0320ae",
       "size": 297456
+    },
+    {
+      "path": "modules/engine/ota-updater.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/engine/ota-updater.js",
+      "sha256": "218cbe7bb5faf7a849a846c0e6890edeffc814a0359a39e2d51b69f24004af71",
+      "size": 14188
     }
   ]
 }
