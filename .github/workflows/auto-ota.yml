@@ -1,0 +1,43 @@
+name: Auto Build OTA Manifest & Events
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'patches/**'
+      - 'events/**'
+      - 'scripts/build-ota.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ota:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate manifest.json & events.json
+        run: python3 scripts/build-ota.py
+
+      - name: Commit & push updated OTA files
+        run: |
+          git config user.name "Nocturne OTA Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add manifest.json events.json
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan pada manifest.json atau events.json."
+          else
+            VER=$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")
+            EV=$(python3 -c "import json; print(json.load(open('events.json'))['version'])")
+            git commit -m "ota: auto-update manifest v${VER} / events v${EV} [skip ci]"
+            git push origin HEAD:main
+          fi
