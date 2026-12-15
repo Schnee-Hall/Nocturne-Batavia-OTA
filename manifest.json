@@ -1,7 +1,80 @@
 {
   "channel": "original",
-  "version": "1.0.0",
-  "updatedAt": "2026-12-15T12:47:09+07:00",
-  "notes": "Original Live OTA manifest (0 patch file).",
-  "files": []
+  "version": "1.0.1",
+  "updatedAt": "2026-12-15T13:26:37+07:00",
+  "notes": "Original Live OTA manifest (12 patch file).",
+  "files": [
+    {
+      "path": "glb-loader.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/glb-loader.js",
+      "sha256": "93574ad18b4af711cd8b1e302751db8215be4853c8eaf5192dc9afd2e487cd7d",
+      "size": 11392
+    },
+    {
+      "path": "tarot-book.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/tarot-book.js",
+      "sha256": "5eff8e9fdf8a8aa13ff6cd0dfd2034d3f59c7e5f1eb654d7d5916c65aefb34bf",
+      "size": 55651
+    },
+    {
+      "path": "models/cards/card_01_Zepharion.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_01_Zepharion.glb",
+      "sha256": "fdfddf46e971ee7cf81db7512fab18b711c3729d77585a13dc1918e648743cc1",
+      "size": 293800
+    },
+    {
+      "path": "models/cards/card_02_Nythera.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_02_Nythera.glb",
+      "sha256": "34cebcab1ff53b385aeb0e9edc58e15e213363c29d589bbae1c36cfdf24d8d7a",
+      "size": 272852
+    },
+    {
+      "path": "models/cards/card_03_Valtor.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_03_Valtor.glb",
+      "sha256": "0e83eea83c9de3bc9094b5ff3d47c2d63fda060cac6f9cbc04a5c1c653be0f10",
+      "size": 265312
+    },
+    {
+      "path": "models/cards/card_04_Sylvanna.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_04_Sylvanna.glb",
+      "sha256": "f8205e2b625fb12799b6dc1f30584047fd455576e452fbee9652cf62cb78e562",
+      "size": 300140
+    },
+    {
+      "path": "models/cards/card_05_Thalassor.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_05_Thalassor.glb",
+      "sha256": "a856d53a4784971c635369fceb5ad0619965e5994b1b7df850b8bab278cb6fe3",
+      "size": 294764
+    },
+    {
+      "path": "models/cards/card_06_Umbra.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_06_Umbra.glb",
+      "sha256": "a9c1c9df1bd2f3fed560ce3ea2f2294a605acac0e92294ed09375f493791b078",
+      "size": 249348
+    },
+    {
+      "path": "models/cards/card_07_Auriel.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_07_Auriel.glb",
+      "sha256": "4aa1dd228520b6acd0fb5c5f7fd136ac1758f4fd2aa502c9474110d9afe954ea",
+      "size": 289732
+    },
+    {
+      "path": "models/cards/card_08_Drakthar.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_08_Drakthar.glb",
+      "sha256": "7a3260b7d5e5333de136999d6eef5fb8e67cd85d80394aa0b06698a34877898e",
+      "size": 283876
+    },
+    {
+      "path": "models/cards/card_09_Morvaxis.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_09_Morvaxis.glb",
+      "sha256": "3f49f571f8ebd5df7e850d2e580ca037cbb98c6f40689e8f67a040e355828241",
+      "size": 270356
+    },
+    {
+      "path": "models/cards/card_10_Xaldris.glb",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/models/cards/card_10_Xaldris.glb",
+      "sha256": "7f7e60899d6180e5ff00155d8b0ea31edb9f2e503edb71f8050806986c0320ae",
+      "size": 297456
+    }
+  ]
 }
