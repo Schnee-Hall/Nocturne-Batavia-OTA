@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Auto-build manifest.json (from patches/) and events.json (from events/) for Nocturne Batavia OTA."""
+"""Build ORIGINAL live manifest.json (from patches/) and events.json (from events/) for Nocturne Batavia OTA.
+Files inside beta/ are NEVER included in manifest.json or events.json until promoted via mvupdate."""
 import hashlib
 import json
 import os
@@ -85,9 +86,10 @@ def build_manifest():
     updated_at = now_wib_iso() if changed else old_manifest.get("updatedAt", now_wib_iso())
 
     manifest = {
+        "channel": "original",
         "version": version,
         "updatedAt": updated_at,
-        "notes": f"Auto-generated OTA manifest ({len(new_files)} patch file).",
+        "notes": f"Original Live OTA manifest ({len(new_files)} patch file).",
         "files": new_files,
     }
     with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
@@ -130,6 +132,7 @@ def build_events():
     updated_at = now_wib_iso() if changed else old_events_doc.get("updatedAt", now_wib_iso())
 
     out_doc = {
+        "channel": "original",
         "version": version,
         "updatedAt": updated_at,
         "events": merged,
@@ -144,8 +147,8 @@ def build_events():
 def main():
     m_ver, m_cnt, m_chg = build_manifest()
     e_ver, e_cnt, e_chg = build_events()
-    print(f"manifest.json -> v{m_ver} ({m_cnt} file, changed={m_chg})")
-    print(f"events.json   -> v{e_ver} ({e_cnt} event, changed={e_chg})")
+    print(f"ORIGINAL manifest.json -> v{m_ver} ({m_cnt} file, changed={m_chg})")
+    print(f"ORIGINAL events.json   -> v{e_ver} ({e_cnt} event, changed={e_chg})")
 
 
 if __name__ == "__main__":

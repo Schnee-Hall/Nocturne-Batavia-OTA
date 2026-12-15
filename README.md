@@ -1,18 +1,10 @@
-# Nocturne Batavia — Auto OTA Server
+# Nocturne Batavia — OTA Server (Beta vs Original)
 
-Repo ini mengatur update OTA (hot-patch kode/aset) dan Event Terbatas untuk **!Nocturne Batavia!** secara otomatis lewat GitHub Actions.
+Repo ini memisahkan **Draft/Beta** dan **Original (Live ke Semua Pemain)** agar update tidak pernah langsung tersebar sebelum kamu konfirmasi lewat `mvupdate`.
 
-## Struktur Folder
-- `patches/` — Taruh file update game di sini sesuai path di dalam `assets/` APK:
-  - `patches/modules/...` (contoh: `patches/modules/engine/loop.js`)
-  - `patches/models/...` (contoh: `patches/models/boss-baru.glb`)
-  - `patches/audio/...` (aset suara tambahan)
-  - File root seperti `patches/lan-coop.js` atau `patches/index.html` juga bisa ditaruh langsung di `patches/`.
-- `events/` — Taruh 1 file `.json` untuk tiap Event Terbatas (contoh: `02-malam-tahun-baru.json`). File yang diawali `_` (seperti `_template-event.json`) otomatis diabaikan.
-- `manifest.json` & `events.json` — **Jangan diedit manual**. Kedua file ini otomatis di-generate (lengkap dengan SHA-256 & kenaikan versi otomatis) setiap kali kamu push ke folder `patches/` atau `events/`.
+## Pembagian Channel
+- **APK di GitHub Releases (`Nocturne-Batavia`) = BETA**: khusus untuk tes di HP kamu sendiri. Push ke repo private tidak akan menyebar ke pemain lain.
+- **Folder `beta/` (`beta/patches/`, `beta/events/`) = DRAFT BETA**: aman untuk menyimpan/menguji file tanpa mengubah `manifest.json` atau `events.json`.
+- **Folder `patches/` & `events/` + `manifest.json` & `events.json` = ORIGINAL (LIVE)**: hanya berubah dan terkirim ke semua pemain saat kamu jalankan menu **Publish ke ORIGINAL** di `mvupdate` (dengan konfirmasi ketik `RILIS`).
 
-## Cara Update Cepat (Tanpa Rebuild APK)
-1. **Tambah/Edit Event**: Buat file `.json` baru di folder `events/` (bisa copy dari `_template-event.json`), lalu commit & push (bisa langsung dari web GitHub di HP!).
-2. **Hot-Patch Bug / Tambah Model 3D**: Upload file baru ke folder `patches/...`, lalu commit & push.
-3. Tunggu ~15 detik sampai GitHub Actions selesai otomatis menaikkan versi di `manifest.json` / `events.json`.
-4. Pemain tinggal buka game (atau klik **Cek Update** di Pengaturan) — update langsung masuk!
+GitHub Actions di repo ini diset **manual-only** (`workflow_dispatch`), jadi tidak ada auto-publish saat push biasa.

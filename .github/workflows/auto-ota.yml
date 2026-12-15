@@ -1,12 +1,6 @@
-name: Auto Build OTA Manifest & Events
+name: Manual Build OTA Manifest & Events (Original)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'patches/**'
-      - 'events/**'
-      - 'scripts/build-ota.py'
   workflow_dispatch:
 
 permissions:
@@ -14,7 +8,6 @@ permissions:
 
 jobs:
   build-ota:
-    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
@@ -38,6 +31,6 @@ jobs:
           else
             VER=$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")
             EV=$(python3 -c "import json; print(json.load(open('events.json'))['version'])")
-            git commit -m "ota: auto-update manifest v${VER} / events v${EV} [skip ci]"
+            git commit -m "ota: publish original manifest v${VER} / events v${EV}"
             git push origin HEAD:main
           fi

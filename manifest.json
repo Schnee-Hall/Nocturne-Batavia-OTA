@@ -1,6 +1,7 @@
 {
+  "channel": "original",
   "version": "1.0.0",
   "updatedAt": "2026-12-15T12:47:09+07:00",
-  "notes": "Auto-generated OTA manifest (0 patch file).",
+  "notes": "Original Live OTA manifest (0 patch file).",
   "files": []
 }
