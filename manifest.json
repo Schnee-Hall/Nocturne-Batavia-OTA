@@ -1,0 +1,5 @@
+{
+  "version": "1.0.0",
+  "notes": "Manifest OTA awal Nocturne Batavia. Tambahkan path file JS/aset yang ingin di-hotpatch di array files.",
+  "files": []
+}
