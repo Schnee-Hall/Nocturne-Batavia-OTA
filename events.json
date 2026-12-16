@@ -1,7 +1,7 @@
 {
   "channel": "original",
-  "version": "1.0.4",
-  "updatedAt": "2026-12-15T14:13:53+07:00",
+  "version": "1.0.5",
+  "updatedAt": "2026-12-16T10:15:08+07:00",
   "events": [
     {
       "id": "hujan-kartu-tarot-giveaway-v3",
@@ -38,6 +38,25 @@
         "xp": 150,
         "mat": 5,
         "es": 2
+      }
+    },
+    {
+      "id": "hadiah-buku-tarot-2026",
+      "enabled": true,
+      "icon": "📖",
+      "title": "Hadiah Buku Tarot Batavia",
+      "description": "Event kilat 1 jam! Klaim Buku Tarot berisi 10 Kartu Tarot 3D (auto-stack rapi tanpa numpuk) + 2x Drop Tarot & 2x EXP sebelum waktu habis.",
+      "startAt": "2026-12-16T10:15:00+07:00",
+      "endAt": "2026-12-16T11:15:00+07:00",
+      "xpMult": 2,
+      "matMult": 1,
+      "esMult": 1,
+      "tarotDropMult": 2,
+      "reward": {
+        "grantAllCards": true,
+        "xp": 250,
+        "mat": 10,
+        "es": 5
       }
     }
   ]
