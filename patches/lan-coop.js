@@ -656,6 +656,74 @@
         return;
       }
 
+      function ensureRemoteBossSpawned(bx, bz, rHp, rMhp, rPct) {
+        if (typeof state === 'undefined' || state !== 'play') return false;
+        if (typeof boss !== 'undefined' && boss && boss.hp > 0) return true;
+        if (typeof startBoss !== 'function') return false;
+        try {
+          startBoss();
+          if (typeof boss !== 'undefined' && boss) {
+            if (boss.m && boss.m.position && Number.isFinite(Number(bx)) && Number.isFinite(Number(bz))) {
+              boss.m.position.x = Number(bx);
+              boss.m.position.z = Number(bz);
+              boss.m.visible = true;
+            }
+            if (Number.isFinite(Number(rPct)) && Number(rPct) > 0 && boss.mhp > 0) {
+              boss.hp = Math.max(1, Math.min(boss.mhp, Number(rPct) * boss.mhp));
+            } else if (Number.isFinite(Number(rHp)) && Number(rHp) > 0 && boss.mhp > 0) {
+              boss.hp = Math.max(1, Math.min(boss.mhp, Number(rHp)));
+            }
+            lan.lastBossRef = boss;
+            lan.lastBossHp = boss.hp;
+            const bb = document.getElementById('bb');
+            if (bb) {
+              bb.style.opacity = 1;
+              if (bb.firstChild && boss.mhp > 0) bb.firstChild.style.width = Math.max(0, (boss.hp / boss.mhp * 100)) + '%';
+            }
+            toast('Bos muncul! Lawan bersama tim!');
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      }
+
+      if (m.t === 'bossSpawn' && typeof state !== 'undefined' && state === 'play') {
+        const myMpNow = typeof MAP !== 'undefined' ? MAP : 0;
+        if (m.mp === undefined || Number(m.mp) === Number(myMpNow)) {
+          ensureRemoteBossSpawned(m.x, m.z, m.hp, m.mhp, m.pct);
+        }
+        return;
+      }
+
+      if (m.t === 'bossSync' && typeof state !== 'undefined' && state === 'play') {
+        const myMpNow = typeof MAP !== 'undefined' ? MAP : 0;
+        if (m.mp !== undefined && Number(m.mp) !== Number(myMpNow)) return;
+        if ((typeof boss === 'undefined' || !boss || boss.hp <= 0) && (Number(m.hp) > 0 || Number(m.pct) > 0)) {
+          ensureRemoteBossSpawned(m.x, m.z, m.hp, m.mhp, m.pct);
+          return;
+        }
+        if (typeof boss !== 'undefined' && boss && boss.hp > 0 && boss.m && boss.m.position && boss.m.visible !== false && lan.role !== 'host') {
+          const tx = Number(m.x), tz = Number(m.z);
+          if (Number.isFinite(tx) && Number.isFinite(tz)) {
+            const dist = Math.hypot(tx - boss.m.position.x, tz - boss.m.position.z);
+            if (dist > 26) {
+              boss.m.position.x = tx;
+              boss.m.position.z = tz;
+            } else if (dist > 3.5) {
+              boss.m.position.x += (tx - boss.m.position.x) * 0.35;
+              boss.m.position.z += (tz - boss.m.position.z) * 0.35;
+            }
+          }
+        }
+        return;
+      }
+
+      if (m.t === 'bossDmg' && typeof state !== 'undefined' && state === 'play') {
+        if ((typeof boss === 'undefined' || !boss || boss.hp <= 0) && (Number(m.hp) > 0 || Number(m.pct) > 0)) {
+          ensureRemoteBossSpawned(m.x, m.z, m.hp, m.mhp, m.pct);
+        }
+      }
+
       if (m.t === 'bossDmg' && typeof boss !== 'undefined' && boss && boss.hp > 0) {
         const myProf = getTierProfile();
         const senderSeq = Number.isFinite(Number(m.seq)) ? Number(m.seq) : myProf.seq;
@@ -753,7 +821,17 @@
             got++;
             lan.lastGot = got;
             if (typeof hud === 'function') hud();
-            toast('Teman mengambil Kartu Pagi (' + got + '/' + (typeof cardsNeed !== 'undefined' ? cardsNeed : 7) + ')');
+            const needCards = (typeof cardsNeed !== 'undefined' && cardsNeed > 0) ? cardsNeed : 7;
+            toast('Teman mengambil Kartu Pagi (' + got + '/' + needCards + ')');
+            if (got >= needCards && (typeof boss === 'undefined' || !boss) && typeof startBoss === 'function') {
+              try {
+                startBoss();
+                if (typeof boss !== 'undefined' && boss) {
+                  lan.lastBossRef = boss;
+                  lan.lastBossHp = boss.hp;
+                }
+              } catch (_) {}
+            }
           }
         }
         return;
@@ -2587,17 +2665,27 @@
         fly
       });
 
-      // Detect local boss damage and broadcast (sertakan sisa HP + rasio pct agar beda level tetap 100% sinkron!)
+      // Detect local boss spawn, position sync (host), and damage broadcast!
       if (typeof boss !== 'undefined' && boss) {
+        const bx = (boss.m && boss.m.position && Number.isFinite(boss.m.position.x)) ? Math.round(boss.m.position.x * 10) / 10 : 0;
+        const bz = (boss.m && boss.m.position && Number.isFinite(boss.m.position.z)) ? Math.round(boss.m.position.z * 10) / 10 : 0;
+        const bPct = boss.mhp > 0 ? Math.max(0, boss.hp / boss.mhp) : 1;
         if (boss !== lan.lastBossRef) {
           lan.lastBossRef = boss;
           lan.lastBossHp = boss.hp;
-        } else if (boss.hp < lan.lastBossHp) {
-          const diff = lan.lastBossHp - boss.hp;
-          lan.lastBossHp = boss.hp;
-          const pct = boss.mhp > 0 ? Math.max(0, boss.hp / boss.mhp) : 0;
-          sendLan({ t: 'bossDmg', seq: getTierProfile().seq, d: Math.round(diff * 10) / 10, hp: Math.max(0, Math.round(boss.hp * 10) / 10), mhp: boss.mhp, pct: Math.round(pct * 1000) / 1000 });
-          if (boss.hp <= 0) sendLan({ t: 'bossKill' });
+          lan.lastBossSyncAt = now;
+          sendLan({ t: 'bossSpawn', x: bx, z: bz, hp: Math.max(0, Math.round(boss.hp * 10) / 10), mhp: boss.mhp, pct: Math.round(bPct * 1000) / 1000, mp: myMp });
+        } else {
+          if (boss.hp < lan.lastBossHp) {
+            const diff = lan.lastBossHp - boss.hp;
+            lan.lastBossHp = boss.hp;
+            sendLan({ t: 'bossDmg', seq: getTierProfile().seq, x: bx, z: bz, d: Math.round(diff * 10) / 10, hp: Math.max(0, Math.round(boss.hp * 10) / 10), mhp: boss.mhp, pct: Math.round(bPct * 1000) / 1000 });
+            if (boss.hp <= 0) sendLan({ t: 'bossKill' });
+          }
+          if (boss.hp > 0 && lan.role === 'host' && (now - (lan.lastBossSyncAt || 0)) >= 350) {
+            lan.lastBossSyncAt = now;
+            sendLan({ t: 'bossSync', x: bx, z: bz, hp: Math.max(0, Math.round(boss.hp * 10) / 10), mhp: boss.mhp, pct: Math.round(bPct * 1000) / 1000, mp: myMp });
+          }
         }
       } else {
         lan.lastBossRef = null;

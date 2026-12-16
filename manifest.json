@@ -1,7 +1,7 @@
 {
   "channel": "original",
-  "version": "1.0.8",
-  "updatedAt": "2026-12-16T10:15:08+07:00",
+  "version": "1.0.9",
+  "updatedAt": "2026-12-16T10:46:16+07:00",
   "notes": "Original Live OTA manifest (22 patch file).",
   "files": [
     {
@@ -13,8 +13,8 @@
     {
       "path": "lan-coop.js",
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/lan-coop.js",
-      "sha256": "8d8377c826d1f8916b9fe77692da295437ec81476ba80612d08c3bba736fdb88",
-      "size": 124914
+      "sha256": "cc9cf27efeb87f9538908e0674466c736d601e866a5531244d34e3f38a60325d",
+      "size": 129256
     },
     {
       "path": "online-voice-ac.js",
