@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "remove": [],
+  "defs": {
+    "wraith": {
+      "id": "wraith",
+      "name": "Hantu Kabut",
+      "url": "models/monster_wraith.glb",
+      "scale": 1.05,
+      "yOff": 0.0,
+      "zOff": -0.25,
+      "anim": "wraith",
+      "enabled": true
+    }
+  },
+  "pools": {
+    "batavia": ["wraith"],
+    "forest": ["wraith"],
+    "gamelan": ["wraith"],
+    "lonceng": ["wraith"]
+  }
+}

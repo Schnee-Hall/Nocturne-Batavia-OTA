@@ -451,11 +451,23 @@
     if (!p) return;
     if (p.mesh) {
       if (typeof scene !== 'undefined') scene.remove(p.mesh);
+      if (p.mesh.userData && p.mesh.userData.mountWrap) {
+        p.mesh.remove(p.mesh.userData.mountWrap);
+        p.mesh.userData.mountWrap = null;
+      }
       p.mesh.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
+        if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) {
+          try { o.geometry.dispose(); } catch (e) {}
+        }
         if (o.material) {
-          if (o.material.map) o.material.map.dispose();
-          o.material.dispose();
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(m => {
+            if (!m || (m.userData && m.userData.shared)) return;
+            if (m.map && !(m.map.userData && m.map.userData.shared)) {
+              try { m.map.dispose(); } catch (e) {}
+            }
+            try { m.dispose(); } catch (e) {}
+          });
         }
       });
     }
@@ -478,11 +490,15 @@
       if (st.error) setErr(st.error);
       else setErr('');
 
-      // Sync peer metadata & prune disconnected peers
+      // Sync peer metadata & prune disconnected peers (tahan lintas versi saat roster telat sinkron)
       const activeIds = new Set(lan.players.map(p => p.id));
-      Object.keys(lan.peers).forEach(id => {
-        if (!activeIds.has(id)) removePeer(id);
-      });
+      const nowPrune = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      if (lan.players.length > 0) {
+        Object.keys(lan.peers).forEach(id => {
+          const pr = lan.peers[id];
+          if (!activeIds.has(id) && (!pr || !pr.lastSeen || nowPrune - pr.lastSeen > 4500)) removePeer(id);
+        });
+      }
       lan.players.forEach(p => {
         if (p.id === lan.id) return;
         if (!lan.peers[p.id]) {
@@ -567,7 +583,7 @@
       }
 
       if (m.t === 'pos') {
-        const safeNum = (v, fb) => { const n = Number(v); return Number.isFinite(n) ? n : fb; };
+        const safeNum = (v, fb) => { if (v === null || v === undefined || v === '') return fb; const n = Number(v); return Number.isFinite(n) ? n : fb; };
         const rx = safeNum(m.x, 0), ryPos = safeNum(m.y, 0), rz = safeNum(m.z, 0), rYaw = safeNum(m.ry, 0);
         const rHpRaw = safeNum(m.hp, NaN);
         const rMhpRaw = safeNum(m.mhp, NaN);
@@ -585,6 +601,7 @@
         }
         // Deteksi beda versi secara ramah (tetap sinkron penuh tanpa memutus koneksi!)
         const peerPv = safeNum(m.pv, 0);
+        p.pv = peerPv;
         if (peerPv !== PROTO_VER && !lan.versionNoticed[from]) {
           lan.versionNoticed[from] = true;
           toast(p.name + ' memakai versi berbeda — mode sinkron lintas versi aktif!');
@@ -785,11 +802,14 @@
         return;
       }
 
-      if (m.t === 'heal' && m.to === lan.id && typeof hp !== 'undefined' && typeof MH === 'function') {
-        const amt = Number(m.amt) || 35;
-        hp = Math.min(MH(), hp + amt);
-        if (typeof hud === 'function') hud();
-        toast((m.name || 'Teman') + ' memulihkanmu +' + amt + ' HP!');
+      if (m.t === 'heal' && m.to === lan.id && typeof hp === 'number' && hp > 0 && typeof MH === 'function') {
+        const curSt = typeof state !== 'undefined' ? state : 'idle';
+        if (curSt === 'play' || curSt === 'dom' || curSt === 'hub') {
+          const amt = Number(m.amt) || 35;
+          hp = Math.min(MH(), hp + amt);
+          if (typeof hud === 'function') hud();
+          toast((m.name || 'Teman') + ' memulihkanmu +' + amt + ' HP!');
+        }
       }
     } catch (e) {}
   };
@@ -936,7 +956,7 @@
       window.__origSetStunFx(w, type, dur);
       if (!w || w.deadT > 0) return;
       const now = performance.now();
-      if (w._hitCd && now - w._hitCd < 260) return;
+      if (w._hitCd && now - w._hitCd < 90) return;
       w._hitCd = now;
       if (typeof w.mhp !== 'number' || w.mhp <= 0) {
         w.mhp = monMaxHp();
@@ -1011,7 +1031,7 @@
   dashStyle.textContent = `
     /* Tata letak tombol kanan bawah rapi 3 kolom tanpa tabrakan & tanpa box-shadow berat */
     #rb{right:calc(env(safe-area-inset-right,0px) + 18px) !important;bottom:calc(env(safe-area-inset-bottom,0px) + 18px) !important;width:72px !important;height:72px !important}
-    #bUl{right:calc(env(safe-area-inset-right,0px) + 22px) !important;bottom:calc(env(safe-area-inset-bottom,0px) + 100px) !important;width:58px !important;height:58px !important;box-shadow:none !important}
+    #bUl{right:calc(env(safe-area-inset-right,0px) + 22px) !important;bottom:calc(env(safe-area-inset-bottom,0px) + 100px) !important;width:58px !important;height:58px !important}
     #bUs{right:calc(env(safe-area-inset-right,0px) + 14px) !important;bottom:calc(env(safe-area-inset-bottom,0px) + 164px) !important}
     #mb{right:calc(env(safe-area-inset-right,0px) + 24px) !important;bottom:calc(env(safe-area-inset-bottom,0px) + 194px) !important;width:52px !important;height:52px !important;font-size:11px !important}
     #bSp{right:calc(env(safe-area-inset-right,0px) + 100px) !important;bottom:calc(env(safe-area-inset-bottom,0px) + 24px) !important;width:56px !important;height:56px !important}
@@ -1058,10 +1078,13 @@
     } catch (e) {}
   }
 
+  let sharedDashRingGeo = null;
   function spawnDashRing() {
     if (typeof THREE === 'undefined' || typeof scene === 'undefined' || typeof P === 'undefined' || !P) return;
-    const mat = new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.52, 16), mat);
+    if (dashState.rings.length >= 6) return;
+    if (!sharedDashRingGeo) { sharedDashRingGeo = new THREE.RingGeometry(0.28, 0.52, 16); sharedDashRingGeo.userData = { shared: true }; }
+    const mat = new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(sharedDashRingGeo, mat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(P.position.x, P.position.y + 0.12, P.position.z);
     scene.add(ring);
@@ -1070,7 +1093,8 @@
 
   function triggerDash() {
     const nowMs = performance.now();
-    if (dashState.lastTrigAt && nowMs - dashState.lastTrigAt < 450) return;
+    if (dashState.lastTrigAt && nowMs - dashState.lastTrigAt < 120) return;
+    if ((typeof zPaused !== 'undefined' && zPaused) || (typeof hp === 'number' && hp <= 0)) return;
     if (lan.modalOpen || (aiLogModal && aiLogModal.style.display === 'flex')) return;
     const st = typeof state !== 'undefined' ? state : 'idle';
     if (st !== 'hub' && st !== 'play' && st !== 'dom') return;
@@ -1103,29 +1127,13 @@
     playDashSfx();
   }
 
-  // Multi-touch friendly (tetap bisa Dash saat jari kiri pegang Joystick!) + Anti Auto-Dash (abaikan geseran kamera)
-  let dashTap = null;
+  // Multi-touch instant response: picu Dash LANGSUNG di pointerdown (0ms delay!)
   bDash.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();
-    try { if (bDash.setPointerCapture) bDash.setPointerCapture(e.pointerId); } catch (err) {}
-    dashTap = { id: e.pointerId, x: e.clientX || 0, y: e.clientY || 0, at: performance.now() };
-  }, { passive: false });
-  bDash.addEventListener('pointerup', e => {
-    if (!dashTap || e.pointerId !== dashTap.id) return;
-    const dist = Math.hypot((e.clientX || 0) - dashTap.x, (e.clientY || 0) - dashTap.y);
-    const dur = performance.now() - dashTap.at;
-    dashTap = null;
-    e.preventDefault();
-    e.stopPropagation();
-    try { if (bDash.releasePointerCapture) bDash.releasePointerCapture(e.pointerId); } catch (err) {}
-    if (dist <= 16 && dur <= 340) {
-      triggerDash();
-    }
+    triggerDash();
     try { bDash.blur(); } catch (err) {}
   }, { passive: false });
-  bDash.addEventListener('pointercancel', e => { if (dashTap && e.pointerId === dashTap.id) dashTap = null; });
-  bDash.addEventListener('pointerleave', e => { if (dashTap && e.pointerId === dashTap.id) dashTap = null; });
   addEventListener('keydown', e => {
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -1139,6 +1147,7 @@
   function dashStep(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - dashLastT) / 1000));
     dashLastT = now;
+    if (typeof zPaused !== 'undefined' && zPaused) return;
 
     // 1. Cached visibility write for #bDash (0 DOM writes when unchanged!)
     const st = typeof state !== 'undefined' ? state : 'idle';
@@ -1173,7 +1182,6 @@
       r.life -= dt;
       if (r.life <= 0) {
         if (typeof scene !== 'undefined') scene.remove(r.m);
-        r.m.geometry.dispose();
         r.mat.dispose();
         dashState.rings.splice(i, 1);
       } else {
@@ -1190,15 +1198,15 @@
       const inFight = (st === 'play' || st === 'dom');
       if (inFight && aiState.lastSt !== 'play' && aiState.lastSt !== 'dom') {
         aiDatalog.rounds++;
-        aiState.learn = Math.max(aiState.learn, Math.min(0.85, aiDatalog.xpLearn));
         aiState.msg50 = aiState.learn >= 0.5;
         aiState.msg90 = aiState.learn >= 0.9;
         saveAiDatalog(true);
       }
       if (!inFight && (aiState.lastSt === 'play' || aiState.lastSt === 'dom')) {
-        if (st === 'lose' || (typeof hp === 'number' && hp <= 0)) {
+        if (st === 'over' || st === 'lose' || (typeof hp === 'number' && hp <= 0)) {
           aiDatalog.deaths++;
-          aiDatalog.xpLearn = Math.min(1, aiDatalog.xpLearn + 0.025);
+          aiState.learn = Math.min(1, aiState.learn + 0.04);
+          if (aiState.learn >= 1) commitAiGeneration();
         }
         saveAiDatalog(true);
       }
@@ -1232,16 +1240,18 @@
         const habit = typeof zBeh !== 'undefined'
           ? (0.55 + Math.abs(zBeh.turn) * 0.45 + zBeh.camp * 0.55 + zBeh.spr * 0.25)
           : 0.6;
-        aiState.learn = Math.min(1, aiState.learn + 0.005 * habit);
-        aiDatalog.xpLearn = Math.min(1, aiDatalog.xpLearn + 0.0012 * habit);
-        if (now - lastAiLogSave > 15000) {
+        aiState.learn = Math.min(1, aiState.learn + 0.006 * habit);
+        aiDatalog.xpLearn = aiState.learn;
+        if (aiState.learn >= 1) {
+          commitAiGeneration();
+        } else if (now - lastAiLogSave > 15000) {
           lastAiLogSave = now;
           saveAiDatalog(false);
         }
         const pct = Math.round(aiState.learn * 100);
-        if (pct >= 50 && !aiState.msg50) { aiState.msg50 = true; toast('AI mempelajari polamu (' + getPlaystyleLabel() + ')!'); }
-        if (pct >= 90 && !aiState.msg90) { aiState.msg90 = true; toast('AI telah menguasai pola gerakmu!'); }
-        const aiTxt = 'T' + prof.seq + ' • AI: ' + pct + '%';
+        if (pct >= 50 && !aiState.msg50) { aiState.msg50 = true; toast('AI Gen #' + aiDatalog.gen + ' membaca polamu (' + getPlaystyleLabel() + ')!'); }
+        if (pct >= 90 && !aiState.msg90) { aiState.msg90 = true; toast('AI Gen #' + aiDatalog.gen + ' hampir 100% — siap simpan permanen!'); }
+        const aiTxt = 'T' + prof.seq + ' • AI G' + aiDatalog.gen + ' ' + pct + '%';
         if (aiBadge._vis !== true) { aiBadge._vis = true; aiBadge.style.display = 'block'; }
         if (aiBadge._txt !== aiTxt) { aiBadge._txt = aiTxt; aiBadge.textContent = aiTxt; }
       } else if (aiBadge._vis !== false) {
@@ -1370,6 +1380,7 @@
   bFlyMode.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();
+    if ((typeof zPaused !== 'undefined' && zPaused) || (typeof hp === 'number' && hp <= 0)) return;
     setMountFlyMode(!mountFlyMode, true);
   });
 
@@ -1602,11 +1613,21 @@
   }
   setTimeout(scanSceneProps, 900);
 
-  // === Datalog Pemain Persisten & AI Belajar Terus-Menerus di APK ===
+  // === Datalog Pemain Persisten Tanpa Batas (Siklus 100% -> Simpan Permanen -> Mulai 0% + Auto-Kompresi >50) ===
   const AI_LOG_KEY = 'nb-ai-datalog-v1';
+  const AI_COMPRESS_LIMIT = 50;
+  function defaultQTable() {
+    return {
+      STUN_SPAM: { ANTI_STUN: 0.42, EVADE_TAROT: 0.30, COUNTER_BURST: 0.25, FLANK: 0.20, PRESSURE: 0.18 },
+      TAROT_CAST: { EVADE_TAROT: 0.38, COUNTER_BURST: 0.30, FLANK: 0.24, ANTI_STUN: 0.22, PRESSURE: 0.20 },
+      CLOSE_DASH: { COUNTER_BURST: 0.34, FLANK: 0.32, ANTI_STUN: 0.26, PRESSURE: 0.22, EVADE_TAROT: 0.18 },
+      MID_KITE: { PRESSURE: 0.34, FLANK: 0.32, COUNTER_BURST: 0.24, EVADE_TAROT: 0.22, ANTI_STUN: 0.18 }
+    };
+  }
   function defaultAiDatalog() {
     return {
-      v: 1,
+      v: 3,
+      gen: 0,
       rounds: 0,
       fightSec: 0,
       dashes: 0,
@@ -1615,9 +1636,14 @@
       campSec: 0,
       sprintSec: 0,
       tarotThrows: 0,
+      stuns: 0,
+      stunBreaks: 0,
       kills: 0,
       deaths: 0,
-      xpLearn: 0.06,
+      xpLearn: 0.0,
+      records: [],
+      qTable: defaultQTable(),
+      compressed: { count: 0, runs: 0, bias: 0, camp: 0, spr: 0, dash: 0 },
       updatedAt: 0
     };
   }
@@ -1628,14 +1654,63 @@
       if (raw) Object.assign(d, JSON.parse(raw) || {});
     } catch (e) {}
     if (typeof SV !== 'undefined' && SV && SV.aiLog && typeof SV.aiLog === 'object') {
-      if ((SV.aiLog.fightSec || 0) > (d.fightSec || 0)) Object.assign(d, SV.aiLog);
+      if ((SV.aiLog.fightSec || 0) > (d.fightSec || 0) || (SV.aiLog.gen || 0) > (d.gen || 0)) {
+        Object.assign(d, SV.aiLog);
+      }
     }
-    d.xpLearn = Math.max(0.05, Math.min(1, Number(d.xpLearn) || 0.06));
+    d.gen = Math.max(0, Math.floor(Number(d.gen) || 0));
+    d.xpLearn = Math.max(0, Math.min(0.99, Number(d.xpLearn) || 0));
+    if (!Array.isArray(d.records)) d.records = [];
+    d.stuns = Math.max(0, Math.floor(Number(d.stuns) || 0));
+    d.stunBreaks = Math.max(0, Math.floor(Number(d.stunBreaks) || 0));
+    const dq = defaultQTable();
+    if (!d.qTable || typeof d.qTable !== 'object') d.qTable = dq;
+    else {
+      Object.keys(dq).forEach(sk => {
+        if (!d.qTable[sk] || typeof d.qTable[sk] !== 'object') d.qTable[sk] = Object.assign({}, dq[sk]);
+        else Object.keys(dq[sk]).forEach(ak => {
+          const val = Number(d.qTable[sk][ak]);
+          d.qTable[sk][ak] = Number.isFinite(val) ? Math.max(0.05, Math.min(1, val)) : dq[sk][ak];
+        });
+      });
+    }
+    if (!d.compressed || typeof d.compressed !== 'object') {
+      d.compressed = { count: 0, runs: 0, bias: 0, camp: 0, spr: 0, dash: 0 };
+    }
     return d;
   }
   const aiDatalog = loadAiDatalog();
   let lastAiLogSave = 0;
+
+  function compressAiDatalogIfNeeded() {
+    if (!Array.isArray(aiDatalog.records) || aiDatalog.records.length <= AI_COMPRESS_LIMIT) return false;
+    // Ambil 25 rekaman tertua dan gabungkan ke vektor memori terkompresi agar ruang tetap super hemat (< 3 KB)
+    const batch = aiDatalog.records.splice(0, 25);
+    const c = aiDatalog.compressed;
+    const prevN = Math.max(0, Number(c.count) || 0);
+    let sumB = (Number(c.bias) || 0) * prevN;
+    let sumC = (Number(c.camp) || 0) * prevN;
+    let sumS = (Number(c.spr) || 0) * prevN;
+    let sumD = (Number(c.dash) || 0) * prevN;
+    for (let i = 0; i < batch.length; i++) {
+      const r = batch[i] || {};
+      sumB += Number(r.b) || 0;
+      sumC += Number(r.c) || 0;
+      sumS += Number(r.sp) || 0;
+      sumD += Number(r.d) || 0;
+    }
+    const nextN = prevN + batch.length;
+    c.count = nextN;
+    c.runs = (Number(c.runs) || 0) + 1;
+    c.bias = Math.round((sumB / nextN) * 1000) / 1000;
+    c.camp = Math.round((sumC / nextN) * 1000) / 1000;
+    c.spr = Math.round((sumS / nextN) * 1000) / 1000;
+    c.dash = Math.round((sumD / nextN) * 100) / 100;
+    return true;
+  }
+
   function saveAiDatalog(forcePersist) {
+    compressAiDatalogIfNeeded();
     aiDatalog.updatedAt = Date.now();
     try { localStorage.setItem(AI_LOG_KEY, JSON.stringify(aiDatalog)); } catch (e) {}
     if (typeof SV !== 'undefined' && SV) {
@@ -1645,8 +1720,12 @@
       }
     }
   }
+
   function getPlaystyleLabel() {
     const f = Math.max(1, aiDatalog.fightSec);
+    const r = Math.max(1, aiDatalog.rounds);
+    if (aiDatalog.stuns >= 6 && aiDatalog.stuns / r >= 1.4) return 'Pengendali Stun (CC)';
+    if (aiDatalog.tarotThrows >= 8 && aiDatalog.tarotThrows / r >= 2.2) return 'Spammer Tarot';
     if (aiDatalog.campSec / f > 0.42) return 'Bertahan / Camper';
     if (aiDatalog.sprintSec / f > 0.45) return 'Agresif Sprinter';
     const totT = aiDatalog.turnL + aiDatalog.turnR;
@@ -1654,21 +1733,500 @@
       if (aiDatalog.turnL > aiDatalog.turnR * 1.35) return 'Penghindar Kiri';
       if (aiDatalog.turnR > aiDatalog.turnL * 1.35) return 'Penghindar Kanan';
     }
-    if (aiDatalog.dashes > 8 && aiDatalog.dashes / Math.max(1, aiDatalog.rounds) >= 2.5) return 'Lincah / Dasher';
+    if (aiDatalog.dashes > 8 && aiDatalog.dashes / r >= 2.5) return 'Lincah / Dasher';
     return 'Seimbang';
   }
-  window.__nbAiDatalog = aiDatalog;
-  window.__nbRecordAiEvent = function (evt) {
-    if (evt === 'tarot') aiDatalog.tarotThrows++;
-    else if (evt === 'kill') aiDatalog.kills++;
-    else if (evt === 'death') { aiDatalog.deaths++; aiDatalog.xpLearn = Math.min(1, aiDatalog.xpLearn + 0.025); }
-    else if (evt === 'dash') aiDatalog.dashes++;
-    saveAiDatalog(false);
+
+  // === OTAK AI OFFLINE (On-Device Reinforcement Learning Q-Table) ===
+  const AI_ACTION_LABELS = {
+    ANTI_STUN: 'Kebal Stun & Balasan',
+    EVADE_TAROT: 'Elak Samping Tarot',
+    COUNTER_BURST: 'Sihir Balasan Cepat',
+    FLANK: 'Kepung Arah Elak',
+    PRESSURE: 'Kejar & Tekan'
+  };
+  const aiBrain = {
+    lastState: 'MID_KITE',
+    lastAction: 'FLANK',
+    lastDecisionAt: 0,
+    lastTarotAt: 0,
+    lastStunAt: 0,
+    lastToastAt: 0,
+    lastCounterSpellAt: 0
   };
 
-  // === Sistem Belajar AI Monster Progresif (Terus Belajar dari Datalog Pemain!) ===
-  const aiState = { learn: Math.min(0.85, aiDatalog.xpLearn), msg50: false, msg90: false, lastSt: 'idle', lastUpd: 0 };
-  window.__nbDisruptAi = amt => { aiState.learn = Math.max(0.05, aiState.learn - (Number(amt) || 0.25)); };
+  function getStunResistFactor() {
+    const stHabit = Math.min(1, (Number(aiDatalog.stuns) || 0) / 18);
+    const qVal = (aiDatalog.qTable && aiDatalog.qTable.STUN_SPAM) ? (Number(aiDatalog.qTable.STUN_SPAM.ANTI_STUN) || 0.42) : 0.42;
+    const skill = getEffectiveAiSkill();
+    return Math.min(0.68, stHabit * 0.28 + skill * 0.22 + qVal * 0.22);
+  }
+
+  function learnAiReward(stateKey, actionKey, reward) {
+    if (!aiDatalog.qTable || !aiDatalog.qTable[stateKey]) return;
+    const row = aiDatalog.qTable[stateKey];
+    if (typeof row[actionKey] !== 'number') return;
+    const alpha = 0.22;
+    const target = Math.max(0.05, Math.min(1, row[actionKey] + reward));
+    row[actionKey] = Math.round((row[actionKey] + alpha * (target - row[actionKey])) * 1000) / 1000;
+  }
+
+  function chooseAiAction(stateKey) {
+    const row = (aiDatalog.qTable && aiDatalog.qTable[stateKey]) ? aiDatalog.qTable[stateKey] : null;
+    if (!row) return 'FLANK';
+    const keys = Object.keys(row);
+    const skill = getEffectiveAiSkill();
+    const eps = Math.max(0.08, 0.32 - skill * 0.22);
+    if (Math.random() < eps) {
+      return keys[Math.floor(Math.random() * keys.length)] || 'FLANK';
+    }
+    let bestK = keys[0], bestV = -1;
+    for (let i = 0; i < keys.length; i++) {
+      if (row[keys[i]] > bestV) { bestV = row[keys[i]]; bestK = keys[i]; }
+    }
+    return bestK;
+  }
+
+  function getTopAiTactic() {
+    const qt = aiDatalog.qTable || defaultQTable();
+    let bestA = 'FLANK', bestV = 0;
+    Object.keys(qt).forEach(sk => {
+      const row = qt[sk] || {};
+      Object.keys(row).forEach(ak => {
+        if (row[ak] > bestV) { bestV = row[ak]; bestA = ak; }
+      });
+    });
+    return { action: bestA, label: AI_ACTION_LABELS[bestA] || bestA, conf: Math.round(bestV * 100) };
+  }
+
+  function generateOfflineAiInsight() {
+    const style = getPlaystyleLabel();
+    const top = getTopAiTactic();
+    const resistPct = Math.round(getStunResistFactor() * 100);
+    const bias = getCombinedTurnBias();
+    const sideHint = bias < -0.18 ? 'cenderung mengelak ke kiri' : (bias > 0.18 ? 'cenderung mengelak ke kanan' : 'arah elak seimbang');
+    if (aiDatalog.stuns >= 4) {
+      return 'Pemain terdeteksi sering memakai stun (' + aiDatalog.stuns + 'x) & ' + sideHint + '. Otak AI Offline mengaktifkan adaptasi Kebal Stun (' + resistPct + '%) serta memprioritaskan ' + top.label + '.';
+    }
+    if (aiDatalog.tarotThrows >= 5) {
+      return 'Pemain aktif melempar Tarot (' + aiDatalog.tarotThrows + 'x) & ' + sideHint + '. Monster belajar melompat menghindar saat cast dan mengutamakan ' + top.label + '.';
+    }
+    return 'Gaya ' + style + ' (' + sideHint + '). Otak AI Offline terus belajar dari tiap serangan di HP dan kini mengutamakan taktik ' + top.label + ' (' + top.conf + '%).';
+  }
+
+  function triggerMonstersEvadeTarot(now) {
+    if (typeof P === 'undefined' || !P || !P.position) return;
+    const skill = getEffectiveAiSkill();
+    const evadeChance = Math.min(0.85, 0.25 + skill * 0.45 + ((aiDatalog.qTable && aiDatalog.qTable.TAROT_CAST && aiDatalog.qTable.TAROT_CAST.EVADE_TAROT) || 0.3) * 0.25);
+    let dodged = 0;
+    const listWr = (typeof wr !== 'undefined' && Array.isArray(wr)) ? wr : [];
+    for (let i = 0; i < listWr.length; i++) {
+      const w = listWr[i];
+      if (!w || !w.m || !w.m.position || w.deadT > 0 || (w.stun && w.stun > 0)) continue;
+      if (w._aiEvadeCd && now < w._aiEvadeCd) continue;
+      const dx = w.m.position.x - P.position.x;
+      const dz = w.m.position.z - P.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 16 || dist < 1.5) continue;
+      if (Math.random() <= evadeChance) {
+        const dir = (i % 2 === 0 ? 1 : -1);
+        const nx = (-dz / dist) * dir;
+        const nz = (dx / dist) * dir;
+        const cx = w.m.position.x, cz = w.m.position.z;
+        const tx = cx + nx * 2.2, tz = cz + nz * 2.2;
+        let moved = false;
+        if (canAiMonMoveTo(tx, cz)) { w.m.position.x = tx; moved = true; }
+        if (canAiMonMoveTo(w.m.position.x, tz)) { w.m.position.z = tz; moved = true; }
+        if (moved) {
+          w._aiEvadeCd = now + 4500;
+          dodged++;
+        }
+      }
+    }
+    // Bos juga ikut membaca lemparan Tarot & sidestep cepat!
+    const actBoss = getActiveBossEntity(typeof state !== 'undefined' ? state : 'idle');
+    if (actBoss && actBoss.m && actBoss.m.position && !(actBoss.stun > 0) && (!actBoss._aiEvadeCd || now >= actBoss._aiEvadeCd)) {
+      const bdx = actBoss.m.position.x - P.position.x;
+      const bdz = actBoss.m.position.z - P.position.z;
+      const bdist = Math.hypot(bdx, bdz);
+      if (bdist <= 18 && bdist >= 1.6 && Math.random() <= Math.min(0.90, evadeChance + 0.14)) {
+        const bdir = (getCombinedTurnBias() >= 0 ? -1 : 1);
+        const bnx = (-bdz / bdist) * bdir;
+        const bnz = (bdx / bdist) * bdir;
+        const btx = actBoss.m.position.x + bnx * 2.8;
+        const btz = actBoss.m.position.z + bnz * 2.8;
+        let bMoved = false;
+        if (canAiMonMoveTo(btx, actBoss.m.position.z)) { actBoss.m.position.x = btx; bMoved = true; }
+        if (canAiMonMoveTo(actBoss.m.position.x, btz)) { actBoss.m.position.z = btz; bMoved = true; }
+        if (bMoved) {
+          actBoss._aiEvadeCd = now + 4200;
+          dodged++;
+          if (typeof window.spawnMonSpell === 'function') {
+            const rp = typeof window.zPred === 'function' ? window.zPred(0.5) : null;
+            const pred = (Array.isArray(rp) && Number.isFinite(rp[0]) && Number.isFinite(rp[1])) ? rp : [P.position.x, P.position.z];
+            try { window.spawnMonSpell(actBoss.m.position, pred[0], pred[1], actBoss.mhp > 0 && (actBoss.hp / actBoss.mhp) < 0.68); } catch (e) {}
+          }
+        }
+      }
+    }
+    if (dodged > 0) {
+      learnAiReward('TAROT_CAST', 'EVADE_TAROT', 0.08);
+      if (now - aiBrain.lastToastAt > 7500) {
+        aiBrain.lastToastAt = now;
+        toast('🧠 AI Agen membaca Tarot — musuh menghindar & membalas!');
+      }
+    }
+  }
+
+  function canAiMonMoveTo(nx, nz) {
+    const st = typeof state !== 'undefined' ? state : 'idle';
+    if (st === 'dom' && typeof dm !== 'undefined' && dm && dm.D) {
+      const ar = typeof AR !== 'undefined' ? AR : 36;
+      return Math.hypot(nx - dm.D.cx, nz - dm.D.cz) <= ar - 1.5;
+    }
+    if (st === 'play' && window.__nbRealm && typeof window.__nbRealmBlocked === 'function') {
+      return !window.__nbRealmBlocked(nx, nz, 0.65);
+    }
+    if (Math.abs(nx) > 56 || Math.abs(nz) > 56) return false;
+    if (typeof mBlk === 'function' && mBlk(nx, nz)) return false;
+    return true;
+  }
+
+  function stepOfflineAiBrain(now, mySt) {
+    if ((typeof zPaused !== 'undefined' && zPaused) || window.__nbSoloPaused || window.__nbCfgOpen) return;
+    if (mySt !== 'play' && mySt !== 'dom') return;
+    if (now - aiBrain.lastDecisionAt < 180) return;
+    aiBrain.lastDecisionAt = now;
+    if (typeof P === 'undefined' || !P || !P.position) return;
+    if (typeof wr === 'undefined' || !Array.isArray(wr) || !wr.length) return;
+
+    const skill = getEffectiveAiSkill();
+    if (skill < 0.06 && aiDatalog.gen === 0) return;
+
+    let nearest = null, minD = 999;
+    for (let i = 0; i < wr.length; i++) {
+      const w = wr[i];
+      if (!w || !w.m || !w.m.position || w.deadT > 0) continue;
+      const d = Math.hypot(w.m.position.x - P.position.x, w.m.position.z - P.position.z);
+      if (d < minD) { minD = d; nearest = w; }
+    }
+    if (!nearest || minD > 30) return;
+
+    let stKey = 'MID_KITE';
+    if (aiBrain.lastStunAt > 0 && now - aiBrain.lastStunAt < 6500) stKey = 'STUN_SPAM';
+    else if (aiBrain.lastTarotAt > 0 && now - aiBrain.lastTarotAt < 4500) stKey = 'TAROT_CAST';
+    else if (minD < 9.5) stKey = 'CLOSE_DASH';
+
+    const act = chooseAiAction(stKey);
+    aiBrain.lastState = stKey;
+    aiBrain.lastAction = act;
+
+    const biasSign = getCombinedTurnBias() >= 0 ? 1 : -1;
+    for (let i = 0; i < wr.length; i++) {
+      const w = wr[i];
+      if (!w || !w.m || !w.m.position || w.deadT > 0 || (w.stun && w.stun > 0)) continue;
+      const dx = P.position.x - w.m.position.x;
+      const dz = P.position.z - w.m.position.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      if (dist > 26) continue;
+
+      if (act === 'FLANK' && dist > 3.2) {
+        const side = (i % 2 === 0 ? biasSign : -biasSign);
+        const stepSz = (0.14 + skill * 0.20);
+        const tx = w.m.position.x + (-dz / dist) * side * stepSz;
+        const tz = w.m.position.z + (dx / dist) * side * stepSz;
+        if (canAiMonMoveTo(tx, w.m.position.z)) w.m.position.x = tx;
+        if (canAiMonMoveTo(w.m.position.x, tz)) w.m.position.z = tz;
+      } else if (act === 'PRESSURE' && dist > 4.0) {
+        const pushSz = (0.12 + skill * 0.18);
+        const tx = w.m.position.x + (dx / dist) * pushSz;
+        const tz = w.m.position.z + (dz / dist) * pushSz;
+        if (canAiMonMoveTo(tx, w.m.position.z)) w.m.position.x = tx;
+        if (canAiMonMoveTo(w.m.position.x, tz)) w.m.position.z = tz;
+      }
+    }
+
+    if (act === 'COUNTER_BURST' && now - aiBrain.lastCounterSpellAt > Math.max(2600, 4800 - skill * 1800)) {
+      if (nearest && (!nearest.stun || nearest.stun <= 0) && minD < 18 && typeof window.spawnMonSpell === 'function') {
+        aiBrain.lastCounterSpellAt = now;
+        const pred = typeof window.zPred === 'function' ? window.zPred(0.55) : [P.position.x, P.position.z];
+        try { window.spawnMonSpell(nearest.m.position, pred[0], pred[1], skill > 0.65); } catch (e) {}
+      }
+    }
+  }
+
+  const aiBossAgent = {
+    lastThinkAt: -99999,
+    lastSpellAt: -99999,
+    lastCalloutAt: -99999,
+    phase: 1,
+    intent: 'STANDBY',
+    intentLabel: 'Siaga Taktis'
+  };
+
+  function getActiveBossEntity(mySt) {
+    if (mySt === 'dom' && typeof dm !== 'undefined' && dm && dm.b && dm.b.m && dm.b.m.position && dm.b.hp > 0) {
+      return dm.b;
+    }
+    if (mySt === 'play' && typeof boss !== 'undefined' && boss && boss.m && boss.m.position && boss.hp > 0) {
+      return boss;
+    }
+    return null;
+  }
+
+  // AI Kebal Stun khusus Bos (memantau boss.stun & dm.b.stun setiap frame, Ultimate tetap tembus!)
+  function guardBossStun(now, mySt) {
+    const b = getActiveBossEntity(mySt);
+    if (!b) return;
+    const curStun = (typeof b.stun === 'number' && Number.isFinite(b.stun)) ? b.stun : 0;
+    const prevStun = (typeof b._aiPrevStun === 'number' && Number.isFinite(b._aiPrevStun)) ? b._aiPrevStun : 0;
+
+    if (curStun <= 0) {
+      b._aiPrevStun = 0;
+      return;
+    }
+
+    const isFreshStun = curStun > prevStun + 0.05;
+    if (window.__nbUltActive) {
+      b._aiUnstoppableUntil = 0;
+      b._aiStunChain = 0;
+      b._aiPrevStun = curStun;
+      return;
+    }
+
+    if (b._aiUnstoppableUntil && now < b._aiUnstoppableUntil) {
+      b.stun = 0;
+      b._aiPrevStun = 0;
+      if (isFreshStun) {
+        aiDatalog.stunBreaks++;
+        learnAiReward('STUN_SPAM', 'ANTI_STUN', 0.14);
+        saveAiDatalog(false);
+        if (now - aiBrain.lastToastAt > 5500) {
+          aiBrain.lastToastAt = now;
+          toast('👑 AI Bos Kebal Stun!');
+        }
+      }
+      return;
+    }
+
+    if (isFreshStun) {
+      window.__nbRecordAiEvent('stun');
+      if (!b._aiLastStunAt || now - b._aiLastStunAt > 16000) b._aiStunChain = 0;
+      b._aiLastStunAt = now;
+      b._aiStunChain = (b._aiStunChain || 0) + 1;
+
+      const resist = getStunResistFactor();
+      if (b._aiStunChain >= 2) {
+        b._aiUnstoppableUntil = now + 8500;
+        b._aiStunChain = 0;
+        b.stun = 0;
+        b._aiPrevStun = 0;
+        aiDatalog.stunBreaks++;
+        learnAiReward('STUN_SPAM', 'ANTI_STUN', 0.18);
+        saveAiDatalog(false);
+        if (now - aiBrain.lastToastAt > 5000) {
+          aiBrain.lastToastAt = now;
+          toast('👑 AI Bos Beradaptasi: Bos Kebal Stun & Membalas!');
+        }
+        if (b.m && b.m.position && typeof window.spawnMonSpell === 'function' && typeof P !== 'undefined' && P && P.position) {
+          const rp = typeof window.zPred === 'function' ? window.zPred(0.45) : null;
+          const pred = (Array.isArray(rp) && Number.isFinite(rp[0]) && Number.isFinite(rp[1])) ? rp : [P.position.x, P.position.z];
+          try { window.spawnMonSpell(b.m.position, pred[0], pred[1], true); } catch (e) {}
+        }
+        return;
+      }
+
+      const ironStunMul = (window.NB && window.NB.fn && typeof window.NB.fn.curRelic === 'function' && window.NB.fn.curRelic().id === 'iron') ? 1.25 : 1.0;
+      const tenacity = Math.max(0.32, 0.72 - resist * 0.35);
+      b.stun = Math.max(0.55, curStun * tenacity * ironStunMul);
+      b._aiPrevStun = b.stun;
+      return;
+    }
+
+    b._aiPrevStun = curStun;
+  }
+
+  // AI Agen Otonom Bos & Komandan Pasukan (persepsi HP, prediksi jalur, kepungan pincer, fase adaptif)
+  function stepBossAiAgent(now, mySt) {
+    if ((typeof zPaused !== 'undefined' && zPaused) || window.__nbSoloPaused || window.__nbCfgOpen) return;
+    if (mySt !== 'play' && mySt !== 'dom') return;
+    if (typeof P === 'undefined' || !P || !P.position) return;
+
+    guardBossStun(now, mySt);
+
+    if (now - aiBossAgent.lastThinkAt < 160) return;
+    aiBossAgent.lastThinkAt = now;
+
+    const b = getActiveBossEntity(mySt);
+    if (!b || (b.stun && b.stun > 0)) {
+      if (!b) {
+        aiBossAgent.intent = 'STANDBY';
+        aiBossAgent.intentLabel = 'Siaga Taktis';
+        aiBossAgent.phase = 1;
+      }
+      return;
+    }
+
+    const skill = getEffectiveAiSkill();
+    const bossHpRatio = (typeof b.mhp === 'number' && b.mhp > 0) ? (b.hp / b.mhp) : 1;
+    const playerHpRatio = (typeof hp === 'number' && typeof MH === 'function' && MH() > 0) ? (hp / MH()) : 1;
+    const phase = bossHpRatio <= 0.35 ? 3 : (bossHpRatio <= 0.68 ? 2 : 1);
+    aiBossAgent.phase = phase;
+
+    if (b._aiPhase !== phase) {
+      const prevPhase = b._aiPhase || 1;
+      b._aiPhase = phase;
+      if (phase > prevPhase && now - aiBossAgent.lastCalloutAt > 9000) {
+        aiBossAgent.lastCalloutAt = now;
+        if (phase === 2) toast('🧠 AI Agen Bos: Fase Berburu — Memotong Jalurmu!');
+        else if (phase === 3) toast('🔥 AI Agen Bos: Mode Eksekusi — Serangan Beruntun!');
+      }
+    }
+
+    const dx = P.position.x - b.m.position.x;
+    const dz = P.position.z - b.m.position.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    let aliveMinions = 0;
+    if (typeof wr !== 'undefined' && Array.isArray(wr)) {
+      for (let i = 0; i < wr.length; i++) {
+        if (wr[i] && wr[i].m && wr[i].m.position && !(wr[i].deadT > 0)) aliveMinions++;
+      }
+    }
+
+    let intent = 'INTERCEPT';
+    let label = 'Potong Jalur';
+    if (playerHpRatio < 0.35 || phase === 3) {
+      intent = 'EXECUTE';
+      label = 'Mode Eksekusi';
+    } else if (dist > 13.5) {
+      intent = 'ANTI_KITE';
+      label = 'Anti-Kiting';
+    } else if (aliveMinions >= 2 && dist < 22) {
+      intent = 'PINCER';
+      label = 'Kepungan Pasukan';
+    }
+    aiBossAgent.intent = intent;
+    aiBossAgent.intentLabel = label;
+
+    // 1. Gerak taktis Bos: potong jalur prediksi pemain (bukan cuma ngekor lurus!)
+    const rawPred = typeof window.zPred === 'function' ? window.zPred(phase === 3 ? 0.65 : 0.5) : null;
+    const pred = (Array.isArray(rawPred) && Number.isFinite(rawPred[0]) && Number.isFinite(rawPred[1]))
+      ? rawPred
+      : [P.position.x, P.position.z];
+    const pdx = pred[0] - b.m.position.x;
+    const pdz = pred[1] - b.m.position.z;
+    const pdist = Math.hypot(pdx, pdz) || 1;
+    if (dist > 3.6 && dist < 34) {
+      const stepSz = (0.14 + skill * 0.16 + (phase - 1) * 0.06) * (intent === 'EXECUTE' ? 1.2 : 1.0);
+      const biasSign = getCombinedTurnBias() >= 0 ? 1 : -1;
+      const strafeMix = (intent === 'PINCER' || phase >= 2) ? 0.28 : 0.12;
+      const mx = (pdx / pdist) * stepSz + (-pdz / pdist) * biasSign * stepSz * strafeMix;
+      const mz = (pdz / pdist) * stepSz + (pdx / pdist) * biasSign * stepSz * strafeMix;
+      if (canAiMonMoveTo(b.m.position.x + mx, b.m.position.z)) b.m.position.x += mx;
+      if (canAiMonMoveTo(b.m.position.x, b.m.position.z + mz)) b.m.position.z += mz;
+    }
+
+    // 2. Komando Pasukan (anak buah membentuk formasi jepit mengikuti arah elak pemain)
+    if ((intent === 'PINCER' || intent === 'EXECUTE') && typeof wr !== 'undefined' && Array.isArray(wr)) {
+      const biasSign = getCombinedTurnBias() >= 0 ? 1 : -1;
+      for (let i = 0; i < wr.length; i++) {
+        const w = wr[i];
+        if (!w || !w.m || !w.m.position || w.deadT > 0 || (w.stun && w.stun > 0)) continue;
+        const wdx = P.position.x - w.m.position.x;
+        const wdz = P.position.z - w.m.position.z;
+        const wdist = Math.hypot(wdx, wdz) || 1;
+        if (wdist < 2.8 || wdist > 24) continue;
+        const flankDir = (i % 2 === 0 ? biasSign : -biasSign);
+        const wStep = 0.12 + skill * 0.14;
+        const wx = ((-wdz / wdist) * flankDir * 0.75 + (wdx / wdist) * 0.45) * wStep;
+        const wz = ((wdx / wdist) * flankDir * 0.75 + (wdz / wdist) * 0.45) * wStep;
+        if (canAiMonMoveTo(w.m.position.x + wx, w.m.position.z)) w.m.position.x += wx;
+        if (canAiMonMoveTo(w.m.position.x, w.m.position.z + wz)) w.m.position.z += wz;
+      }
+    }
+
+    // 3. Tembakan sihir adaptif Bos (Anti-Kiting / Eksekusi)
+    const spellCd = Math.max(2100, 4400 - phase * 650 - skill * 1000);
+    if (now - aiBossAgent.lastSpellAt >= spellCd && dist > 4.5 && dist < 25 && typeof window.spawnMonSpell === 'function') {
+      aiBossAgent.lastSpellAt = now;
+      const fanMode = (phase >= 2 || intent === 'EXECUTE' || intent === 'ANTI_KITE');
+      try { window.spawnMonSpell(b.m.position, pred[0], pred[1], fanMode); } catch (e) {}
+    }
+  }
+
+  function getEffectiveAiSkill() {
+    // Memori permanen dari semua Generasi (termasuk yang sudah dikompresi) tetap aktif walau siklus baru mulai dari 0%!
+    const permBase = Math.min(0.78, aiDatalog.gen * 0.085);
+    return Math.min(1, permBase + aiState.learn * (1 - permBase));
+  }
+
+  function getCombinedTurnBias() {
+    const totT = aiDatalog.turnL + aiDatalog.turnR;
+    const liveBias = totT > 8 ? ((aiDatalog.turnR - aiDatalog.turnL) / totT) : 0;
+    const c = aiDatalog.compressed;
+    const compBias = (c && c.count > 0) ? (Number(c.bias) || 0) : liveBias;
+    return liveBias * 0.65 + compBias * 0.35;
+  }
+
+  function commitAiGeneration() {
+    aiDatalog.gen = (Number(aiDatalog.gen) || 0) + 1;
+    const f = Math.max(1, aiDatalog.fightSec);
+    const totT = aiDatalog.turnL + aiDatalog.turnR;
+    const rec = {
+      g: aiDatalog.gen,
+      b: totT > 0 ? Math.round(((aiDatalog.turnR - aiDatalog.turnL) / totT) * 100) / 100 : 0,
+      c: Math.round((aiDatalog.campSec / f) * 100) / 100,
+      sp: Math.round((aiDatalog.sprintSec / f) * 100) / 100,
+      d: Math.round((aiDatalog.dashes / Math.max(1, aiDatalog.rounds)) * 10) / 10
+    };
+    aiDatalog.records.push(rec);
+    const didCompress = compressAiDatalogIfNeeded();
+    // Mulai siklus belajar baru dari 0% tanpa menghapus kemampuan yang sudah dipelajari!
+    aiState.learn = 0;
+    aiState.msg50 = false;
+    aiState.msg90 = false;
+    aiDatalog.xpLearn = 0;
+    saveAiDatalog(true);
+    toast(
+      '🧠 AI Gen #' + aiDatalog.gen + ' tersimpan permanen! Mulai siklus 0% lagi' +
+      (didCompress ? ' (Auto-Kompresi >50 aktif!)' : '.')
+    );
+  }
+
+  window.__nbAiDatalog = aiDatalog;
+  window.__nbAiBossAgent = aiBossAgent;
+  window.__nbCommitAiGen = commitAiGeneration;
+  window.__nbRecordAiEvent = function (evt) {
+    const nowT = performance.now();
+    if (evt === 'tarot') {
+      aiDatalog.tarotThrows++;
+      aiBrain.lastTarotAt = nowT;
+      triggerMonstersEvadeTarot(nowT);
+    } else if (evt === 'stun') {
+      aiDatalog.stuns++;
+      aiBrain.lastStunAt = nowT;
+      aiState.learn = Math.min(1, aiState.learn + 0.035);
+      learnAiReward('STUN_SPAM', 'ANTI_STUN', 0.09);
+      if (aiBrain.lastAction !== 'ANTI_STUN') learnAiReward(aiBrain.lastState, aiBrain.lastAction, -0.06);
+    } else if (evt === 'kill') {
+      aiDatalog.kills++;
+      learnAiReward(aiBrain.lastState, aiBrain.lastAction, -0.05);
+    } else if (evt === 'death') {
+      aiDatalog.deaths++;
+      aiState.learn = Math.min(1, aiState.learn + 0.05);
+      learnAiReward(aiBrain.lastState, aiBrain.lastAction, 0.16);
+    } else if (evt === 'dash') {
+      aiDatalog.dashes++;
+    }
+    saveAiDatalog(false);
+  };
+  window.__nbAiBrain = aiBrain;
+  window.__nbGetOfflineAiInsight = generateOfflineAiInsight;
+  window.__nbStepOfflineAiBrain = stepOfflineAiBrain;
+
+  // === Sistem Belajar AI Monster Progresif (Terus Belajar Tanpa Henti!) ===
+  const aiState = { learn: Math.min(0.99, aiDatalog.xpLearn), msg50: false, msg90: false, lastSt: 'idle', lastUpd: 0 };
+  window.__nbDisruptAi = amt => { aiState.learn = Math.max(0, aiState.learn - (Number(amt) || 0.25)); };
   const aiBadge = document.createElement('button');
   aiBadge.id = 'nbAiBadge';
   aiBadge.type = 'button';
@@ -1684,6 +2242,11 @@
   document.body.appendChild(aiLogModal);
   function openAiLogModal() {
     const prof = getTierProfile();
+    const effPct = Math.round(getEffectiveAiSkill() * 100);
+    const cycPct = Math.round(aiState.learn * 100);
+    const compCnt = (aiDatalog.compressed && aiDatalog.compressed.count) || 0;
+    const recCnt = Array.isArray(aiDatalog.records) ? aiDatalog.records.length : 0;
+    const bytes = JSON.stringify(aiDatalog).length;
     const body = document.getElementById('nbAiLogBody');
     if (body) {
       body.innerHTML = `
@@ -1693,11 +2256,17 @@
           <div>• Kekuatan Seranganmu: <b>${Math.round(prof.dmgScale * 100)}%</b> ${prof.seq <= 3 ? '(Armor musuh sangat tebal!)' : ''}</div>
         </div>
         <div class="lanCard">
-          <div style="color:#5eead4;font-weight:700;margin-bottom:4px">Memori Adaptasi AI: ${Math.round(aiState.learn * 100)}% (Datalog: ${Math.round(aiDatalog.xpLearn * 100)}%)</div>
+          <div style="color:#5eead4;font-weight:700;margin-bottom:4px">🧠 Otak AI Offline • Gen #${aiDatalog.gen} (${effPct}% | Siklus ${cycPct}%)</div>
           <div>• Gaya Terbaca: <b>${getPlaystyleLabel()}</b></div>
-          <div>• Ronde: <b>${aiDatalog.rounds}</b> &nbsp;|&nbsp; Waktu Tempur: <b>${Math.round(aiDatalog.fightSec)} dtk</b></div>
-          <div>• Dash: <b>${aiDatalog.dashes}</b> &nbsp;|&nbsp; Lempar Tarot: <b>${aiDatalog.tarotThrows}</b></div>
-          <div>• Kill: <b>${aiDatalog.kills}</b> &nbsp;|&nbsp; Tumbang: <b>${aiDatalog.deaths}</b></div>
+          <div>• Taktik Terbaik AI: <b>${getTopAiTactic().label}</b> (${getTopAiTactic().conf}%)</div>
+          <div>• Adaptasi Anti-Stun: <b>+${Math.round(getStunResistFactor() * 100)}% Kebal</b> (${aiDatalog.stunBreaks}x pecah stun — Bos &amp; Anak Buah)</div>
+          <div>• Agen AI Bos: <b>${aiBossAgent.intentLabel}</b> (Fase ${aiBossAgent.phase})</div>
+          <div style="margin:6px 0;padding:6px 8px;border-radius:7px;background:rgba(94,234,212,.09);border:1px solid rgba(94,234,212,.28);font-size:11.5px;color:#ccfbf1;line-height:1.4">
+            ${generateOfflineAiInsight()}
+          </div>
+          <div>• Memori Datalog: <b>${recCnt}/${AI_COMPRESS_LIMIT} aktif</b>${compCnt > 0 ? ' • <b>' + compCnt + ' terkompresi</b>' : ''} (${(bytes / 1024).toFixed(2)} KB)</div>
+          <div>• Ronde: <b>${aiDatalog.rounds}</b> &nbsp;|&nbsp; Tempur: <b>${Math.round(aiDatalog.fightSec)} dtk</b> &nbsp;|&nbsp; Stun: <b>${aiDatalog.stuns}</b></div>
+          <div>• Dash: <b>${aiDatalog.dashes}</b> &nbsp;|&nbsp; Tarot: <b>${aiDatalog.tarotThrows}</b> &nbsp;|&nbsp; Kill/Tumbang: <b>${aiDatalog.kills}/${aiDatalog.deaths}</b></div>
           <div>• Arah Elak (Kiri / Kanan): <b>${Math.round(aiDatalog.turnL)} / ${Math.round(aiDatalog.turnR)}</b></div>
         </div>
         <div class="lanRow" style="justify-content:space-between;margin-top:10px">
@@ -1706,7 +2275,7 @@
         </div>`;
       const _rstBtn = document.getElementById('nbAiLogReset'); if (_rstBtn) _rstBtn.onclick = () => {
         Object.assign(aiDatalog, defaultAiDatalog());
-        aiState.learn = aiDatalog.xpLearn;
+        aiState.learn = 0;
         saveAiDatalog(true);
         toast('Datalog AI direset ke awal.');
         openAiLogModal();
@@ -1732,12 +2301,80 @@
   if (typeof window.hurt === 'function' && !window.__nbTierWrappedHurt) {
     window.__nbTierWrappedHurt = true;
     const origHurtTier = window.hurt;
-    window.hurt = function (amt) {
+    window.hurt = function (amt, srcPos) {
       const prof = getTierProfile();
       const scaled = (typeof amt === 'number' && amt > 0) ? Math.max(1, Math.round(amt * prof.hurtMult)) : amt;
-      return origHurtTier.call(this, scaled);
+      if (typeof amt === 'number' && amt > 0) {
+        learnAiReward(aiBrain.lastState, aiBrain.lastAction, 0.14);
+      }
+      return origHurtTier.call(this, scaled, srcPos);
     };
   }
+
+  // Wrap window.setStunFx: AI Offline belajar melawan stun-lock (Diminishing Returns + Kebal Stun + Counter-Cast!)
+  function wrapSetStunFx() {
+    if (typeof window.setStunFx !== 'function' || window.__nbAiWrappedStun) return;
+    window.__nbAiWrappedStun = true;
+    const origSetStun = window.setStunFx;
+    window.setStunFx = function (w, stunType, stunDur) {
+      const nowT = performance.now();
+      if (!w || w.deadT > 0) return origSetStun.apply(this, arguments);
+      // Ultimate menembus AI Kebal Stun (anti-stun) agar 100% charge tidak terbuang sia-sia
+      const ironStunMul = (window.NB && window.NB.fn && typeof window.NB.fn.curRelic === 'function' && window.NB.fn.curRelic().id === 'iron') ? 1.35 : 1.0;
+      if (stunType === 'ult' || window.__nbUltActive) {
+        w._aiUnstoppableUntil = 0;
+        w._aiStunChain = 0;
+        const ultDur = Math.max(1.5, (Number(stunDur) || 4.0) * ironStunMul);
+        return origSetStun.call(this, w, 'ult', ultDur);
+      }
+      window.__nbRecordAiEvent('stun');
+      if (w._aiUnstoppableUntil && nowT < w._aiUnstoppableUntil) {
+        aiDatalog.stunBreaks++;
+        learnAiReward('STUN_SPAM', 'ANTI_STUN', 0.12);
+        saveAiDatalog(false);
+        // TETAP jalankan origSetStun(dur=0) agar HP monster berkurang & bisa mati, lalu batal stun!
+        origSetStun.call(this, w, stunType, 0); if (typeof clearStunFx === 'function') clearStunFx(w);
+        if (w && !(w.deadT > 0)) {
+          w.stun = 0;
+          if (typeof clearStunFx === 'function') clearStunFx(w);
+        }
+        return;
+      }
+      if (!w._aiLastStunAt || nowT - w._aiLastStunAt > 14000) w._aiStunChain = 0;
+      w._aiLastStunAt = nowT;
+      w._aiStunChain = (w._aiStunChain || 0) + 1;
+
+      const resist = getStunResistFactor();
+      if (w._aiStunChain >= 3 || (w._aiStunChain >= 2 && resist >= 0.48)) {
+        w._aiUnstoppableUntil = nowT + 6500;
+        w._aiStunChain = 0;
+        aiDatalog.stunBreaks++;
+        learnAiReward('STUN_SPAM', 'ANTI_STUN', 0.16);
+        saveAiDatalog(false);
+        // TETAP jalankan origSetStun(dur=0) agar damage tetap masuk & monster bisa mati!
+        origSetStun.call(this, w, stunType, 0); if (typeof clearStunFx === 'function') clearStunFx(w);
+        if (w && !(w.deadT > 0)) {
+          w.stun = 0;
+          if (typeof clearStunFx === 'function') clearStunFx(w);
+          if (nowT - aiBrain.lastToastAt > 5500) {
+            aiBrain.lastToastAt = nowT;
+            toast('🧠 AI Beradaptasi: Monster Kebal Stun & Membalas!');
+          }
+          if (w.m && w.m.position && typeof window.spawnMonSpell === 'function' && typeof P !== 'undefined' && P && P.position) {
+            const pred = typeof window.zPred === 'function' ? window.zPred(0.45) : [P.position.x, P.position.z];
+            try { window.spawnMonSpell(w.m.position, pred[0], pred[1], true); } catch (e) {}
+          }
+        }
+        return;
+      }
+
+      const chainMul = w._aiStunChain === 1 ? (1 - resist * 0.45) : (0.55 - resist * 0.30);
+      const effDur = Math.max(0.65, (Number(stunDur) || 3.0) * Math.max(0.25, chainMul) * ironStunMul);
+      return origSetStun.call(this, w, stunType, effDur);
+    };
+  }
+  wrapSetStunFx();
+  setTimeout(wrapSetStunFx, 1200);
   if (typeof window.zBossHit === 'function' && !window.__nbTierWrappedBossHit) {
     window.__nbTierWrappedBossHit = true;
     const origBossHitTier = window.zBossHit;
@@ -1754,10 +2391,9 @@
     window.zPred = function (sec) {
       if (typeof P === 'undefined' || !P || typeof zBeh === 'undefined') return window.__origZPred(sec);
       const prof = getTierProfile();
-      const skill = Math.min(1, aiState.learn + prof.diffStep * 0.02);
+      const skill = Math.min(1, getEffectiveAiSkill() + prof.diffStep * 0.02);
       const leadFactor = 0.10 + skill * 0.80;
-      const totTurn = aiDatalog.turnL + aiDatalog.turnR;
-      const bias = totTurn > 10 ? ((aiDatalog.turnR - aiDatalog.turnL) / totTurn) * skill * 0.85 : 0;
+      const bias = getCombinedTurnBias() * skill * 0.90;
       const jitter = (1 - skill * 0.86) * 2.2;
       const jxOff = (Math.random() - 0.5) * jitter + Math.cos(P.rotation.y || 0) * bias;
       const jzOff = (Math.random() - 0.5) * jitter - Math.sin(P.rotation.y || 0) * bias;
@@ -1772,8 +2408,9 @@
   if (typeof window.spawnMonSpell === 'function' && !window.__origSpawnMonSpell) {
     window.__origSpawnMonSpell = window.spawnMonSpell;
     window.spawnMonSpell = function (fromPos, tx, tz, fan) {
+      if (!fromPos) return;
       const prof = getTierProfile();
-      const skill = aiState.learn;
+      const skill = getEffectiveAiSkill();
       const dx = tx - fromPos.x, dz = tz - fromPos.z;
       const dist = Math.hypot(dx, dz) || 1;
       const maxErr = 0.36 * (1 - skill * 0.84);
@@ -1825,6 +2462,10 @@
         return Math.hypot(x - dm.D.cx, z - dm.D.cz) > ar - (riding ? 2.0 : 1.35);
       }
 
+      // Map Ekspansi (Hutan Gamelan & Menara Lonceng)
+      if (st === 'play' && window.__nbRealm && typeof window.__nbRealmBlocked === 'function') {
+        return window.__nbRealmBlocked(x, z, riding ? 1.15 : 0.85);
+      }
       // Batavia & Hutan Pinus
       if (Math.abs(x) > 56.5 || Math.abs(z) > 56.5) return true;
       const isFor = typeof MAP !== 'undefined' && MAP;
@@ -1875,7 +2516,7 @@
       if (typeof P === 'undefined' || !P) return;
       if (solidBlocked(P.position.x, P.position.z)) window.__nbPushOutSolid();
       const dist = Math.hypot(dx, dz);
-      const steps = Math.max(1, Math.ceil(dist / 0.28));
+      const steps = Math.max(1, Math.ceil(dist / 0.16));
       const sx = dx / steps, sz = dz / steps;
       for (let i = 0; i < steps; i++) {
         const nx = P.position.x + sx;
@@ -1898,12 +2539,20 @@
   let lastHudRefresh = 0;
   window.__nbIsMultiplayer = () => Boolean(lan && lan.connected);
 
-  function lanTick(now) {
-    requestAnimationFrame(lanTick);
-    dashStep(now);
-    if (!lan.connected) return;
-
+  function lanTick(now, engineDt) {
+    if (typeof engineDt !== 'number') {
+      if (window.NB && window.NB.Engine && typeof window.NB.Engine.register === 'function') {
+        window.NB.Engine.register('world', 'lanTick', lanTick, 5);
+      } else {
+        requestAnimationFrame(lanTick);
+      }
+    }
     const mySt = typeof state !== 'undefined' ? state : 'idle';
+    dashStep(now);
+    stepOfflineAiBrain(now, mySt);
+    stepBossAiAgent(now, mySt);
+    if (!window.__nbAiWrappedStun && typeof window.setStunFx === 'function') wrapSetStunFx();
+    if (!lan.connected) return;
     const myMp = typeof MAP !== 'undefined' ? MAP : 0;
 
     // 1. Send local player state @ ~18 Hz (atau LANGSUNG saat HP berubah agar 100% sinkron!)
@@ -1991,21 +2640,29 @@
       }
     }
 
-    // 2. Interpolate remote peer 3D avatars + Fix keluar lobi kadang ketemu kadang tidak!
-    const normSt = s => (s === 'talk' ? 'hub' : (s || 'idle'));
+    // 2. Interpolate remote peer 3D avatars + Fix lintas versi & keluar lobi agar karakter teman tidak pernah hilang!
+    const normSt = s => {
+      const k = String(s || 'idle').toLowerCase();
+      if (k === 'talk' || k === 'shop' || k === 'upgrade' || k === 'tarot' || k === 'lobby') return 'hub';
+      return k;
+    };
+    const nowPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const myNormSt = normSt(mySt);
-    const myMapNum = Number(myMp || 0);
-    const myName = el('lanName').value.trim() || 'Detektif';
+    const myMapNum = Number.isFinite(Number(myMp)) ? Number(myMp) : 0;
+    const myName = cachedMyName || 'Detektif';
+    const in3dWorld = (myNormSt === 'hub' || myNormSt === 'play' || myNormSt === 'dom');
     Object.keys(lan.peers).forEach(id => {
       const p = lan.peers[id];
       if (!p) return;
-      // Sembunyikan avatar hanya jika pemain tidak mengirim sinyal > 30 detik (tahan lag spike!)
-      if (p.lastSeen && now - p.lastSeen > 30000) {
+      // Sembunyikan avatar hanya jika pemain tidak mengirim sinyal > 30 detik (pakai jam performance.now yang sama!)
+      const ageMs = p.lastSeen ? Math.max(0, nowPerf - p.lastSeen) : 0;
+      if (p.lastSeen && ageMs > 30000) {
         if (p.mesh) p.mesh.visible = false;
         return;
       }
       const pNormSt = normSt(p.st);
-      const pMapNum = Number(p.mp || 0);
+      const pMapRaw = Number(p.mp);
+      const pMapNum = Number.isFinite(pMapRaw) ? pMapRaw : myMapNum;
       const pWorldKey = pNormSt + ':' + (pNormSt === 'play' ? pMapNum : 0);
       if (p._lastWorldKey && p._lastWorldKey !== pWorldKey && (pNormSt === 'play' || pNormSt === 'dom')) {
         toast(p.name + ' masuk ke ' + mapLabel(pNormSt, pMapNum) + '!');
@@ -2021,26 +2678,30 @@
       if (typeof scene !== 'undefined' && scene && p.mesh.parent !== scene) {
         scene.add(p.mesh);
       }
-      const pInSame = (pNormSt === myNormSt) || (pNormSt === 'idle' && p.lastSeen && (now - p.lastSeen) < 4000);
-      const sameWorld = pInSame && (myNormSt !== 'play' || pMapNum === myMapNum) && (myNormSt === 'hub' || myNormSt === 'play' || myNormSt === 'dom');
+      const tx = (typeof p.tx === 'number' && Number.isFinite(p.tx)) ? p.tx : ((typeof p.x === 'number' && Number.isFinite(p.x)) ? p.x : 0);
+      const ty = (typeof p.ty === 'number' && Number.isFinite(p.ty)) ? p.ty : ((typeof p.y === 'number' && Number.isFinite(p.y)) ? p.y : 0);
+      const tz = (typeof p.tz === 'number' && Number.isFinite(p.tz)) ? p.tz : ((typeof p.z === 'number' && Number.isFinite(p.z)) ? p.z : 0);
+      // Fallback lintas versi: jika beda PROTO_VER atau state belum sinkron tapi posisi teman dekat (<95m) di ruang 3D yang sama, tetap tampilkan!
+      const crossVer = (typeof p.pv === 'number' && p.pv !== PROTO_VER);
+      const nearIn3d = (typeof P !== 'undefined' && P && P.position) && (Math.hypot(tx - P.position.x, tz - P.position.z) < 95);
+      const pInSame = (pNormSt === myNormSt) || (pNormSt === 'idle' && ageMs < 6000) || (crossVer && nearIn3d && ageMs < 15000);
+      const mapMatch = (myNormSt !== 'play' || pMapNum === myMapNum || (crossVer && nearIn3d));
+      const sameWorld = in3dWorld && pInSame && mapMatch;
       p.mesh.visible = sameWorld;
       if (!sameWorld) return;
 
-      const tx = p.tx !== undefined ? p.tx : (p.x || 0);
-      const ty = p.ty !== undefined ? p.ty : (p.y || 0);
-      const tz = p.tz !== undefined ? p.tz : (p.z || 0);
-      // Jika teman baru pindah map/keluar lobi (jarak > 18m), langsung snap posisi agar langsung terlihat!
-      if (worldChanged || Math.hypot(tx - p.mesh.position.x, tz - p.mesh.position.z) > 18) {
+      // Jika teman baru pindah map/keluar lobi (jarak > 18m) atau posisi sempat NaN, langsung snap agar langsung terlihat!
+      const posBroken = !Number.isFinite(p.mesh.position.x) || !Number.isFinite(p.mesh.position.y) || !Number.isFinite(p.mesh.position.z);
+      if (posBroken || worldChanged || Math.hypot(tx - p.mesh.position.x, tz - p.mesh.position.z) > 18) {
         p.mesh.position.set(tx, ty, tz);
       } else {
         p.mesh.position.x += (tx - p.mesh.position.x) * 0.28;
         p.mesh.position.y += (ty - p.mesh.position.y) * 0.28;
         p.mesh.position.z += (tz - p.mesh.position.z) * 0.28;
       }
-      if (p.try !== undefined) {
-        let diff = p.try - p.mesh.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
+      if (typeof p.try === 'number' && Number.isFinite(p.try)) {
+        if (!Number.isFinite(p.mesh.rotation.y)) p.mesh.rotation.y = p.try;
+        const diff = Math.atan2(Math.sin(p.try - p.mesh.rotation.y), Math.cos(p.try - p.mesh.rotation.y));
         p.mesh.rotation.y += diff * 0.25;
       }
 
@@ -2073,7 +2734,8 @@
               u.mountWrap.add(cloned.scene);
               u.mountRoot = cloned.scene;
               u.mountNodes = cloned.nodes || {};
-            } else if (typeof window.NBGlbLoader.preload === 'function') {
+            } else if (typeof window.NBGlbLoader.preload === 'function' && u._preloadingUrl !== url) {
+              u._preloadingUrl = url;
               window.NBGlbLoader.preload(url).catch(() => {});
             }
           }
@@ -2106,8 +2768,8 @@
       }
       updateLabelSprite(u.label, p.hp || 0, p.mhp || 100);
 
-      // Co-op proximity heal if teammate is low HP (<45%) and within 3.4m
-      if (typeof P !== 'undefined' && P && P.position && p.mhp > 0 && p.hp > 0 && p.hp < p.mhp * 0.45 && now - lan.lastHealSent > 7000) {
+      // Co-op proximity heal if teammate is low HP (<45%) and within 3.4m (sender must be alive & unpaused)
+      if (curMyHp > 0 && !(typeof zPaused !== 'undefined' && zPaused) && typeof P !== 'undefined' && P && P.position && p.mhp > 0 && p.hp > 0 && p.hp < p.mhp * 0.45 && (!lan.lastHealSent || now - lan.lastHealSent > 7000)) {
         const dist = Math.hypot(P.position.x - p.mesh.position.x, P.position.z - p.mesh.position.z);
         if (dist < 3.4) {
           lan.lastHealSent = now;
@@ -2116,6 +2778,8 @@
         }
       }
     });
+
+
 
     if (now - lastHudRefresh > 500) {
       lastHudRefresh = now;

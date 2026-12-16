@@ -1,8 +1,8 @@
 {
   "channel": "original",
-  "version": "1.0.6",
-  "updatedAt": "2026-12-15T15:31:50+07:00",
-  "notes": "Original Live OTA manifest (15 patch file).",
+  "version": "1.0.7",
+  "updatedAt": "2026-12-16T09:47:05+07:00",
+  "notes": "Original Live OTA manifest (22 patch file).",
   "files": [
     {
       "path": "glb-loader.js",
@@ -13,8 +13,8 @@
     {
       "path": "lan-coop.js",
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/lan-coop.js",
-      "sha256": "25d3713cd8d3988cdca6c45540342fe1c6f87f6195502b0d2cd0c5a67b9a841e",
-      "size": 94147
+      "sha256": "8d8377c826d1f8916b9fe77692da295437ec81476ba80612d08c3bba736fdb88",
+      "size": 124914
     },
     {
       "path": "online-voice-ac.js",
@@ -25,8 +25,8 @@
     {
       "path": "tarot-book.js",
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/tarot-book.js",
-      "sha256": "c4da39c0c3bf2de73e81d95517b53ad8887e01bbde68e7e0bc7cdeed8b16b84e",
-      "size": 87990
+      "sha256": "5eff8e9fdf8a8aa13ff6cd0dfd2034d3f59c7e5f1eb654d7d5916c65aefb34bf",
+      "size": 55651
     },
     {
       "path": "models/cards/card_01_Zepharion.glb",
@@ -89,10 +89,52 @@
       "size": 297456
     },
     {
+      "path": "modules/audio/voice-sfx.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/audio/voice-sfx.js",
+      "sha256": "580b290b9eaffb551dd4ed9bec84f2735f4cb8619e0a6d3a7a578469a9dea46d",
+      "size": 6592
+    },
+    {
       "path": "modules/engine/ota-updater.js",
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/engine/ota-updater.js",
       "sha256": "5366d3e8bf8695b910627ffb7749d54ed4d113b2d6965a6532f661b1dab46025",
       "size": 14638
+    },
+    {
+      "path": "modules/graphics/cinematic-vfx.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/graphics/cinematic-vfx.js",
+      "sha256": "fb4d56731ee282f5a2867ac0218d0610720469631d6cbc675fef517391cdb9f6",
+      "size": 20835
+    },
+    {
+      "path": "modules/graphics/lighting-gfx.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/graphics/lighting-gfx.js",
+      "sha256": "517b940e87abccb32d46a0f0d9b5c54ae08cd318f0fff37b70349951d7b71098",
+      "size": 37359
+    },
+    {
+      "path": "modules/graphics/models-3d.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/graphics/models-3d.js",
+      "sha256": "2557b352a6b8a07028706789d8f82bee7a653e10d417ee7dbd4eac35a5c631a9",
+      "size": 30353
+    },
+    {
+      "path": "modules/monsters/monster-roster.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/monsters/monster-roster.js",
+      "sha256": "6761ef1d10fe8ae1656121ab25aa76ec7c03c3e581e3c1570ca1c56c78acd78f",
+      "size": 15926
+    },
+    {
+      "path": "modules/monsters/monsters.json",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/monsters/monsters.json",
+      "sha256": "a2c2a7af0b71185e1e113b9fff66a0e9471308bcafeb493b15ae783f4d23e59d",
+      "size": 398
+    },
+    {
+      "path": "modules/world/world-events.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/world/world-events.js",
+      "sha256": "6d674b0ed9268c898ad8a2c14a609083cd5f337eb3ea90e1bdcae316a54bb321",
+      "size": 19813
     }
   ]
 }

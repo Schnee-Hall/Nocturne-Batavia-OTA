@@ -1,11 +1,9 @@
-/* Nocturne Batavia — Buku Kartu Tarot Limited (10% Drop Kill, Permanen Selama Belum Dipakai), Tangan Bergantian, Animasi Lempar, & Hologram Perisai */
+/* Nocturne Batavia — Buku Kartu Tarot Limited (0,1% Drop Kill, Permanen Selama Belum Dipakai), Tangan Bergantian, Animasi Lempar, & Hologram Perisai */
 (() => {
   'use strict';
-  if (window.__nbTarotBookLoaded) return;
-  window.__nbTarotBookLoaded = true;
 
-  const MAX_SLOTS = 14;
-  const DROP_CHANCE = 0.03; // 3% peluang drop saat membunuh musuh/bos
+  const MAX_SLOTS = 12;
+  const DROP_CHANCE = 0.001; // 0,1% peluang drop saat membunuh musuh/bos (super limited)
   const VAULT_KEY = 'nb_tarot_vault_v1';
 
   const CARD_DEFS = {
@@ -243,7 +241,7 @@
       if (arr[i] && CARD_DEFS[arr[i]]) filled.push(i);
     }
     if (!filled.length) {
-      toast('Buku Tarot kosong! Kalahkan musuh/bos untuk peluang drop 3% Kartu Limited.');
+      toast('Buku Tarot kosong! Kalahkan musuh/bos untuk peluang drop 0,1% Kartu Limited.');
       return;
     }
     const cur = getActiveSlot();
@@ -292,7 +290,6 @@
         const isDead = typeof w.deadT === 'number' && w.deadT > 0;
         if (isDead && !w._tbWasDead) {
           w._tbWasDead = true;
-          if (typeof window.__nbDailyTrack === 'function') window.__nbDailyTrack('ghost', 1);
           rollRareTarotDrop('Hantu');
         } else if (!isDead && w._tbWasDead) {
           w._tbWasDead = false;
@@ -308,8 +305,6 @@
       tb.hadBoss = false;
       // Hanya hitung sebagai kill jika masih di sesi menang/bermain (bukan keluar ke hub/menu)
       if (st === 'play' || st === 'win') {
-        if (typeof window.__nbDailyTrack === 'function') window.__nbDailyTrack('boss', 1);
-        if (typeof window.__nbDailyTrack === 'function') window.__nbDailyTrack('round', 1);
         rollRareTarotDrop('Bos');
       }
     }
@@ -323,11 +318,7 @@
       } else if (sum > tb.lastDwSum) {
         const diff = sum - tb.lastDwSum;
         tb.lastDwSum = sum;
-        for (let k = 0; k < diff; k++) {
-          if (typeof window.__nbDailyTrack === 'function') window.__nbDailyTrack('boss', 1);
-          if (typeof window.__nbDailyTrack === 'function') window.__nbDailyTrack('round', 1);
-          rollRareTarotDrop('Bos Domain');
-        }
+        for (let k = 0; k < diff; k++) rollRareTarotDrop('Bos Domain');
       }
     }
   }
@@ -474,47 +465,15 @@
       } else if (type === 'throw') {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(620, now);
-        osc.frequency.exponentialRampToValueAtTime(220, now + 0.13);
+        osc.frequency.exponentialRampToValueAtTime(190, now + 0.14);
         g.gain.setValueAtTime(0.11, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-      } else if (type === 'sigil') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(440, now);
-        osc.frequency.exponentialRampToValueAtTime(880, now + 0.22);
-        g.gain.setValueAtTime(0.10, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
-        // Harmonik pola sihir mistis (fifth + octave shimmer)
-        const osc2 = tb.audioCtx.createOscillator();
-        const g2 = tb.audioCtx.createGain();
-        osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(659.25, now + 0.03);
-        osc2.frequency.exponentialRampToValueAtTime(1318.5, now + 0.26);
-        g2.gain.setValueAtTime(0.07, now + 0.03);
-        g2.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-        osc2.connect(g2); g2.connect(tb.audioCtx.destination);
-        osc2.start(now + 0.03); osc2.stop(now + 0.34);
-      } else if (type === 'launch') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(820, now);
-        osc.frequency.exponentialRampToValueAtTime(260, now + 0.18);
-        g.gain.setValueAtTime(0.12, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
       } else {
         osc.type = type === 'tower' ? 'sawtooth' : 'triangle';
         osc.frequency.setValueAtTime(type === 'sun' ? 520 : 280, now);
-        osc.frequency.exponentialRampToValueAtTime(54, now + 0.40);
+        osc.frequency.exponentialRampToValueAtTime(58, now + 0.36);
         g.gain.setValueAtTime(0.16, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-        // Lapisan kilau sihir Tarot saat meledak
-        const osc2 = tb.audioCtx.createOscillator();
-        const g2 = tb.audioCtx.createGain();
-        osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(987, now);
-        osc2.frequency.exponentialRampToValueAtTime(392, now + 0.34);
-        g2.gain.setValueAtTime(0.08, now);
-        g2.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-        osc2.connect(g2); g2.connect(tb.audioCtx.destination);
-        osc2.start(now); osc2.stop(now + 0.38);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
       }
       osc.connect(g);
       g.connect(tb.audioCtx.destination);
@@ -528,72 +487,37 @@
     const def = CARD_DEFS[key] || CARD_DEFS.tower;
     playTarotSfx(key);
 
-    triggerTarotFlash(def.color || '#f0b95a', 0.44);
-
-    // 1. Segel Mandala Sihir Raksasa di Lantai (bertahan 1.25 detik, berputar megah!)
-    const sigilFloor = createMagicSigilMesh(def, 1.95);
-    sigilFloor.rotation.x = -Math.PI / 2;
-    sigilFloor.position.set(x, y + 0.18, z);
-    scene.add(sigilFloor);
-    tb.fx.push({
-      mesh: sigilFloor, mats: sigilFloor.userData.mats || [],
-      vx: 0, vy: 0, vz: 0, life: 1.25, maxLife: 1.25,
-      grow: 4.8, ring: true, spinZ: 4.8
-    });
-
-    // 2. Gelombang kejut cincin ganda di lantai
-    const rMat = new THREE.MeshBasicMaterial({ color: def.hex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.25, 32), rMat);
+    const rMat = new THREE.MeshBasicMaterial({ color: def.hex, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.85, 24), rMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, y + 0.26, z);
+    ring.position.set(x, y + 0.18, z);
     scene.add(ring);
-    tb.fx.push({ mesh: ring, mat: rMat, vx: 0, vy: 0, vz: 0, life: 0.78, maxLife: 0.78, grow: 16.5, ring: true });
+    tb.fx.push({ mesh: ring, mat: rMat, vx: 0, vy: 0, vz: 0, life: 0.55, maxLife: 0.55, grow: 14, ring: true });
 
-    // 3. 3 Cincin Sihir 3D Miring (Gyroscopic Arcane Shockwaves!)
-    const haloAngles = [[0.72, 0.2, 0], [-0.72, 0.9, 0.4], [0.2, 1.4, -0.65]];
-    for (let h = 0; h < 3; h++) {
-      const hMat = new THREE.MeshBasicMaterial({ color: h === 1 ? 0xffffff : (h === 0 ? 0xfef08a : def.hex), transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending });
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.35 + h * 0.25, 0.065, 6, 32), hMat);
-      halo.position.set(x, y + 1.55, z);
-      halo.rotation.set(haloAngles[h][0], haloAngles[h][1], haloAngles[h][2]);
-      scene.add(halo);
-      tb.fx.push({ mesh: halo, mat: hMat, vx: 0, vy: 0, vz: 0, life: 0.75 + h * 0.1, maxLife: 0.75 + h * 0.1, grow: 5.5, ring: true, spinY: (h % 2 === 0 ? 7.5 : -7.5) });
-    }
-
-    // 4. Pilar Langit / Kubah Supernova Arcana (tinggi 13m + inti putih terang!)
-    const pMat = new THREE.MeshBasicMaterial({ color: def.hex, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending });
+    const pMat = new THREE.MeshBasicMaterial({ color: def.hex, transparent: true, opacity: 0.72 });
     const isSphere = def.coreShape === 'sphere';
-    const coreGeo = isSphere ? new THREE.SphereGeometry(1.35, 16, 12) : new THREE.CylinderGeometry(0.45, 1.45, 13.0, 16);
+    const coreGeo = isSphere ? new THREE.SphereGeometry(0.9, 12, 10) : new THREE.CylinderGeometry(0.35, 0.85, 6.5, 12);
     const core = new THREE.Mesh(coreGeo, pMat);
-    core.position.set(x, y + (isSphere ? 1.4 : 6.4), z);
+    core.position.set(x, y + (isSphere ? 1.1 : 3.2), z);
     scene.add(core);
-    tb.fx.push({ mesh: core, mat: pMat, vx: 0, vy: 0, vz: 0, life: 0.76, maxLife: 0.76, grow: isSphere ? 6.8 : 3.2, ring: false, spinY: 4.5 });
+    tb.fx.push({ mesh: core, mat: pMat, vx: 0, vy: 0, vz: 0, life: 0.48, maxLife: 0.48, grow: isSphere ? 5.5 : 2.2, ring: false });
 
-    const innerBeamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending });
-    const innerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 14.0, 12), innerBeamMat);
-    innerBeam.position.set(x, y + 6.8, z);
-    scene.add(innerBeam);
-    tb.fx.push({ mesh: innerBeam, mat: innerBeamMat, vx: 0, vy: 0, vz: 0, life: 0.52, maxLife: 0.52, grow: 1.8, ring: false });
-
-    // 5. Ledakan 30 Kristal & Bintang Sihir Tarot (memancar + pusaran naik ke langit!)
-    for (let i = 0; i < 30; i++) {
-      const ang = (i / 30) * Math.PI * 2 + Math.random() * 0.25;
-      const spd = 4.5 + Math.random() * 8.5;
-      const col = i % 3 === 0 ? def.hex : (i % 3 === 1 ? 0xffffff : 0xfef08a);
-      const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.98, depthWrite: false, blending: THREE.AdditiveBlending });
-      const sp = new THREE.Mesh(new THREE.OctahedronGeometry(i % 2 === 0 ? 0.24 : 0.14, 0), m);
-      sp.position.set(x, y + 1.15, z);
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+      const spd = 4.5 + Math.random() * 5.5;
+      const m = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? def.hex : 0xfff5d6, transparent: true, opacity: 0.95 });
+      const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), m);
+      sp.position.set(x, y + 1.0, z);
       scene.add(sp);
       tb.fx.push({
         mesh: sp, mat: m,
         vx: Math.cos(ang) * spd,
-        vy: 3.8 + Math.random() * 7.2,
+        vy: 2.5 + Math.random() * 4.5,
         vz: Math.sin(ang) * spd,
-        life: 0.82, maxLife: 0.82, grow: 0, ring: false
+        life: 0.52, maxLife: 0.52, grow: 0, ring: false
       });
     }
 
-    const tierDmgScale = (typeof window.__nbGetTierProfile === 'function') ? window.__nbGetTierProfile().dmgScale : 1;
     const radius = def.radius || 7.0;
     const stunType = def.stunType || 'ult';
     const stunDur = def.stunDur || 4.2;
@@ -614,7 +538,7 @@
             w.m.position.z += (z - w.m.position.z) * pullAmt;
           }
           if (typeof w.hp === 'number') {
-            w.hp = Math.max(0, w.hp - Math.max(1, Math.round((def.wDmg || 8) * tierDmgScale)));
+            w.hp = Math.max(0, w.hp - (def.wDmg || 8));
           }
           w._hitCd = 0;
           if (typeof window.setStunFx === 'function') {
@@ -635,7 +559,7 @@
       const bd = Math.hypot(boss.m.position.x - x, boss.m.position.z - z);
       if (bd <= radius + 2.0) {
         hits++;
-        boss.hp = Math.max(0, boss.hp - Math.max(1, Math.round((def.bDmg || 10) * tierDmgScale)));
+        boss.hp = Math.max(0, boss.hp - (def.bDmg || 10));
         const bb = document.getElementById('bb');
         if (bb && bb.firstChild && boss.mhp > 0) bb.firstChild.style.width = (boss.hp / boss.mhp * 100) + '%';
         if (boss.hp <= 0 && typeof end === 'function') {
@@ -663,30 +587,14 @@
     if (!obj) return;
     if (obj.parent) obj.parent.remove(obj);
     if (obj.userData && obj.userData.isGlbCard) return;
-    if (typeof obj.traverse === 'function') {
-      obj.traverse(ch => {
-        if (!ch || (ch.userData && ch.userData.isGlbCard)) return;
-        if (ch.geometry && !(ch.geometry.userData && ch.geometry.userData.shared)) {
-          try { ch.geometry.dispose(); } catch (e) {}
-        }
-        if (ch.material) {
-          if (Array.isArray(ch.material)) {
-            ch.material.forEach(m => { if (m && !(m.userData && m.userData.shared)) try { m.dispose(); } catch (e) {} });
-          } else if (!(ch.material.userData && ch.material.userData.shared)) {
-            try { ch.material.dispose(); } catch (e) {}
-          }
-        }
-      });
-      return;
-    }
     if (obj.geometry && !(obj.geometry.userData && obj.geometry.userData.shared)) {
-      try { obj.geometry.dispose(); } catch (e) {}
+      obj.geometry.dispose();
     }
     if (obj.material) {
       if (Array.isArray(obj.material)) {
-        obj.material.forEach(m => { if (m && !(m.userData && m.userData.shared)) try { m.dispose(); } catch (e) {} });
+        obj.material.forEach(m => { if (m && !(m.userData && m.userData.shared)) m.dispose(); });
       } else if (!(obj.material.userData && obj.material.userData.shared)) {
-        try { obj.material.dispose(); } catch (e) {}
+        obj.material.dispose();
       }
     }
   }
@@ -733,216 +641,60 @@
     );
   }
 
-  // Flash kilatan sihir tipis di pinggir layar saat transformasi & ledakan Tarot
-  let flashEl = document.getElementById('nbTarotFlash');
-  if (!flashEl && typeof document !== 'undefined' && document.body) {
-    flashEl = document.createElement('div');
-    flashEl.id = 'nbTarotFlash';
-    flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;transition:opacity 0.22s ease-out';
-    document.body.appendChild(flashEl);
-  }
-  function triggerTarotFlash(colorCss, peakOp) {
-    if (!flashEl) return;
-    flashEl.style.background = 'radial-gradient(circle at center, transparent 36%, ' + (colorCss || '#f0b95a') + ' 100%)';
-    flashEl.style.transition = 'none';
-    flashEl.style.opacity = String(peakOp || 0.42);
-    requestAnimationFrame(() => {
-      if (!flashEl) return;
-      flashEl.style.transition = 'opacity 0.34s ease-out';
-      flashEl.style.opacity = '0';
-    });
-  }
-
-  function createMagicSigilMesh(def, radiusScale) {
-    const grp = new THREE.Group();
-    const s = radiusScale || 1.0;
-    const mats = [];
-    const mkMat = (hex, op) => {
-      const m = new THREE.MeshBasicMaterial({
-        color: hex,
-        transparent: true,
-        opacity: op,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      });
-      mats.push(m);
-      return m;
-    };
-    const cMain = def ? def.hex : 0xf0b95a;
-    const cGold = 0xfef08a;
-    const cCore = 0xffffff;
-
-    // 1. Lingkaran Rune Luar Ganda (glow besar & dramatis!)
-    const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.76 * s, 0.92 * s, 36), mkMat(cMain, 0.95));
-    grp.add(outerRing);
-    const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(0.95 * s, 0.038 * s, 6, 36), mkMat(cGold, 0.92));
-    grp.add(outerHalo);
-    const softAura = new THREE.Mesh(new THREE.CircleGeometry(0.92 * s, 28), mkMat(cMain, 0.16));
-    grp.add(softAura);
-
-    // 2. Lapisan Tengah: Bintang 8-Sudut (Octagram) + Hexagram Berputar Berlawanan!
-    const innerGrp = new THREE.Group();
-    const midRing = new THREE.Mesh(new THREE.RingGeometry(0.46 * s, 0.56 * s, 28), mkMat(cGold, 0.90));
-    innerGrp.add(midRing);
-
-    const sq1 = new THREE.Mesh(new THREE.RingGeometry(0.56 * s, 0.74 * s, 4), mkMat(cMain, 0.88));
-    const sq2 = new THREE.Mesh(new THREE.RingGeometry(0.56 * s, 0.74 * s, 4), mkMat(cGold, 0.85));
-    sq2.rotation.z = Math.PI / 4;
-    innerGrp.add(sq1);
-    innerGrp.add(sq2);
-
-    const tri1 = new THREE.Mesh(new THREE.RingGeometry(0.28 * s, 0.44 * s, 3), mkMat(cCore, 0.86));
-    const tri2 = new THREE.Mesh(new THREE.RingGeometry(0.28 * s, 0.44 * s, 3), mkMat(cMain, 0.86));
-    tri2.rotation.z = Math.PI;
-    innerGrp.add(tri1);
-    innerGrp.add(tri2);
-    grp.add(innerGrp);
-
-    // 3. 8 Kristal Rune Mengorbit di Keliling Mandala
-    for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.08 * s, 0), mkMat(i % 2 === 0 ? cCore : cGold, 0.96));
-      node.position.set(Math.cos(ang) * 0.86 * s, Math.sin(ang) * 0.86 * s, 0);
-      grp.add(node);
-    }
-
-    // 4. Inti Kristal Arcana Berkilau + Halo Miring 3D
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * s, 0), mkMat(cCore, 0.98));
-    grp.add(core);
-    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.34 * s, 0.028 * s, 6, 20), mkMat(cMain, 0.90));
-    coreRing.rotation.x = Math.PI / 3;
-    grp.add(coreRing);
-
-    grp.userData = { innerGrp, core, coreRing, mats, isSigil: true };
-    return grp;
-  }
-
-  function spawnMagicSpark(x, y, z, hex, speed, size, life) {
-    if (typeof THREE === 'undefined' || typeof scene === 'undefined') return;
-    const m = new THREE.MeshBasicMaterial({
-      color: hex,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    });
-    const sp = new THREE.Mesh(new THREE.OctahedronGeometry(size || 0.08, 0), m);
-    sp.position.set(x, y, z);
-    scene.add(sp);
-    const a = Math.random() * Math.PI * 2;
-    const spd = speed || 1.6;
-    tb.fx.push({
-      mesh: sp, mat: m,
-      vx: Math.cos(a) * spd,
-      vy: 0.5 + Math.random() * 1.4,
-      vz: Math.sin(a) * spd,
-      life: life || 0.28, maxLife: life || 0.28,
-      grow: 0, ring: false, noGravity: true
-    });
-  }
-
-  function launchTarotProjectile(key, existingSigil, startPos, aimYaw) {
+  function launchTarotProjectile(key) {
     if (typeof THREE === 'undefined' || typeof scene === 'undefined' || typeof P === 'undefined' || !P) return;
     const def = CARD_DEFS[key] || CARD_DEFS.tower;
+    if (!tb.coverTex) tb.coverTex = new THREE.TextureLoader().load('tarot-book.png');
 
-    const yAng = (typeof aimYaw === 'number') ? aimYaw : (typeof yaw !== 'undefined' ? yaw : P.rotation.y);
-    let dx = -Math.sin(yAng);
-    let dz = -Math.cos(yAng);
-    const sx = startPos ? startPos.x : (P.position.x + dx * 1.55);
-    const sy = startPos ? startPos.y : (P.position.y + 1.44);
-    const sz = startPos ? startPos.z : (P.position.z + dz * 1.55);
+    const yAng = typeof yaw !== 'undefined' ? yaw : P.rotation.y;
+    const dx = -Math.sin(yAng);
+    const dz = -Math.cos(yAng);
 
-    // Bantu bidik lembut (aim-assist ringan 18°) ke musuh di depan agar pola sihir tepat sasaran!
-    let bestDot = 0.94, bestDirX = dx, bestDirZ = dz;
-    const checkTarget = (tx, tz) => {
-      const vx = tx - sx, vz = tz - sz;
-      const dist = Math.hypot(vx, vz);
-      if (dist < 1.2 || dist > 26) return;
-      const nx = vx / dist, nz = vz / dist;
-      const dot = nx * dx + nz * dz;
-      if (dot > bestDot) { bestDot = dot; bestDirX = nx; bestDirZ = nz; }
-    };
-    if (typeof wr !== 'undefined' && Array.isArray(wr)) {
-      for (let i = 0; i < wr.length; i++) {
-        if (wr[i] && wr[i].m && !(wr[i].deadT > 0)) checkTarget(wr[i].m.position.x, wr[i].m.position.z);
-      }
-    }
-    if (typeof boss !== 'undefined' && boss && boss.m && boss.hp > 0) checkTarget(boss.m.position.x, boss.m.position.z);
-    if (typeof dm !== 'undefined' && dm && dm.b && dm.b.m && dm.b.hp > 0) checkTarget(dm.b.m.position.x, dm.b.m.position.z);
-    dx = bestDirX;
-    dz = bestDirZ;
+    const card = makeGlbCardInstance(def, 4.4, false) || new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.04, 0.52),
+      [
+        new THREE.MeshBasicMaterial({ color: def.hex }),
+        new THREE.MeshBasicMaterial({ color: def.hex }),
+        new THREE.MeshBasicMaterial({ map: tb.coverTex }),
+        new THREE.MeshBasicMaterial({ color: def.hex }),
+        new THREE.MeshBasicMaterial({ color: def.hex }),
+        new THREE.MeshBasicMaterial({ color: def.hex })
+      ]
+    );
+    card.position.set(P.position.x + dx * 0.95, P.position.y + 1.38, P.position.z + dz * 0.95);
+    scene.add(card);
 
-    const sigil = existingSigil || createMagicSigilMesh(def, 0.95);
-    sigil.position.set(sx, sy, sz);
-    sigil.rotation.set(0, Math.atan2(dx, dz), 0);
-    if (!sigil.parent) scene.add(sigil);
-
-    playTarotSfx('launch');
-    // Kilatan energi saat Pola Sihir meluncur!
-    for (let i = 0; i < 6; i++) {
-      spawnMagicSpark(sx, sy, sz, i % 2 === 0 ? def.hex : 0xfef08a, 3.4, 0.11, 0.30);
-    }
-
+    playTarotSfx('throw');
     tb.projectiles.push({
-      mesh: sigil,
+      mesh: card,
       key,
-      hex: def.hex,
-      vx: dx * 29,
-      vz: dz * 29,
-      life: 1.05,
-      trailT: 0
+      vx: dx * 24,
+      vz: dz * 24,
+      life: 1.05
     });
-  }
-
-  function cleanupThrowAnim(a) {
-    if (!a) return;
-    disposeMeshSafe(a.tpCard);
-    disposeMeshSafe(a.fpCard);
-    disposeMeshSafe(a.worldCard);
-    disposeMeshSafe(a.handSigil);
-    disposeMeshSafe(a.linkBeam);
-    if (!a.launched && a.worldSigil) disposeMeshSafe(a.worldSigil);
-    resetBookPose();
   }
 
   function tickThrowAnim(dt) {
     const a = tb.throwAnim;
     if (!a) return;
-    // 4 Fase Sinematik:
-    // 1) 0.00 - 0.18s : Ambil kartu dari Buku Tarot
-    // 2) 0.18 - 0.34s : Lempar kartu melayang ke depan, tangan satunya mulai membentuk pola sihir
-    // 3) 0.34 - 0.66s : Tangan satunya menggambar pola sihir -> Kartu berubah menjadi Pola Sihir 3D
-    // 4) 0.66s        : Pola Sihir meluncur cepat ke arah musuh!
-    const DRAW_END = 0.20;
-    const TOSS_END = 0.42;
-    const MORPH_END = 0.88;
-    const RECOVER_END = 1.06;
+    const DRAW_DUR = 0.20;
+    const FLICK_DUR = 0.18;
     a.elapsed += dt;
 
-    const def = CARD_DEFS[a.key] || CARD_DEFS.tower;
-    const yAng = (typeof yaw !== 'undefined') ? yaw : (P ? P.rotation.y : 0);
-    const fx = -Math.sin(yAng);
-    const fz = -Math.cos(yAng);
-    const px = P ? P.position.x : 0;
-    const py = P ? P.position.y : 0;
-    const pz = P ? P.position.z : 0;
-
-    const curStThrow = typeof state !== 'undefined' ? state : 'idle';
-    if (tb.holdMode !== 'book' || (curStThrow !== 'play' && curStThrow !== 'dom')) {
+    if (tb.holdMode !== 'book') {
       if (!a.launched) {
         a.launched = true;
-        launchTarotProjectile(a.key, a.worldSigil, a.worldSigil ? a.worldSigil.position : null, yAng);
-        a.worldSigil = null;
+        launchTarotProjectile(a.key);
       }
-      cleanupThrowAnim(a);
+      disposeMeshSafe(a.tpCard);
+      disposeMeshSafe(a.fpCard);
+      resetBookPose();
       tb.throwAnim = null;
       return;
     }
 
-    // FASE 1: Ambil kartu dari buku
-    if (a.elapsed < DRAW_END) {
-      const u = a.elapsed / DRAW_END;
+    if (a.elapsed < DRAW_DUR) {
+      const u = a.elapsed / DRAW_DUR;
       const p = 1 - Math.pow(1 - u, 3);
       if (tb.bookMesh) {
         tb.bookMesh.position.set(-0.02, -0.36 + 0.13 * p, 0.15 + 0.14 * p);
@@ -953,7 +705,7 @@
         tb.fpBook.rotation.set(-0.22 - 0.36 * p, 0.45 - 0.26 * p, 0.12 - 0.16 * p);
       }
       if (a.tpCard) {
-        a.tpCard.position.set(0.05 * p, 0.04 + 0.40 * p, 0.045 + 0.09 * p);
+        a.tpCard.position.set(0.05 * p, 0.04 + 0.38 * p, 0.045 + 0.08 * p);
         a.tpCard.rotation.set(0.32 * p, 0.72 * p, -0.24 * p);
       }
       if (a.fpCard) {
@@ -963,161 +715,26 @@
       return;
     }
 
-    // Transisi Fase 1 -> Fase 2: Lepas kartu dari buku ke udara di depan pemain!
-    if (!a.tossed) {
-      a.tossed = true;
+    if (!a.launched) {
+      a.launched = true;
       disposeMeshSafe(a.tpCard);
       disposeMeshSafe(a.fpCard);
       a.tpCard = null;
       a.fpCard = null;
-      playTarotSfx('throw');
-
-      const wCard = makeGlbCardInstance(def, 4.2, true) || makeDrawCardMesh(def, 0.26, 0.40, 0.02);
-      wCard.position.set(px + fx * 0.65, py + 1.32, pz + fz * 0.65);
-      scene.add(wCard);
-      a.worldCard = wCard;
-
-      // Pola sihir mini di tangan satunya saat menggambar mantra
-      const hSigil = createMagicSigilMesh(def, 0.34);
-      hSigil.position.set(px + fx * 0.65, py + 1.48, pz + fz * 0.65);
-      scene.add(hSigil);
-      a.handSigil = hSigil;
+      launchTarotProjectile(a.key);
     }
 
-    // FASE 2: Lempar kartu melayang ke titik depan (~1.65m) sambil tangan satunya terangkat
-    if (a.elapsed < TOSS_END) {
-      const u = (a.elapsed - DRAW_END) / (TOSS_END - DRAW_END);
-      const ease = 1 - Math.pow(1 - u, 3);
-      const dist = 0.65 + 1.05 * ease;
-      if (a.worldCard) {
-        a.worldCard.position.set(px + fx * dist, py + 1.32 + Math.sin(u * Math.PI) * 0.24 + 0.14 * ease, pz + fz * dist);
-        a.worldCard.rotation.set(0, yAng + u * Math.PI * 3.0, Math.sin(u * Math.PI) * 0.35);
-      }
-      if (a.handSigil) {
-        const rx = Math.cos(yAng), rz = -Math.sin(yAng);
-        a.handSigil.position.set(px + fx * 0.72 - rx * 0.28, py + 1.42 + 0.10 * ease, pz + fz * 0.72 - rz * 0.28);
-        a.handSigil.rotation.set(0, yAng, u * 5.0);
-        a.handSigil.scale.setScalar(0.25 + 0.75 * ease);
-      }
-      return;
-    }
-
-    // Transisi Fase 2 -> Fase 3: Munculkan Mandala Pola Sihir 3D + Sinar Energi dari Tangan ke Kartu!
-    if (!a.sigilSpawned) {
-      a.sigilSpawned = true;
-      playTarotSfx('sigil');
-      triggerTarotFlash(def.color || '#f0b95a', 0.24);
-      const wSigil = createMagicSigilMesh(def, 1.22);
-      wSigil.position.set(px + fx * 2.05, py + 1.52, pz + fz * 2.05);
-      wSigil.scale.setScalar(0.18);
-      scene.add(wSigil);
-      a.worldSigil = wSigil;
-
-      // Sinar energi penghubung dari pola tangan kiri ke kartu yang berubah jadi Mandala!
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: def.hex, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending
-      });
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.085, 1.35, 10), beamMat);
-      beam.rotation.x = Math.PI / 2;
-      scene.add(beam);
-      a.linkBeam = beam;
-
-      for (let i = 0; i < 12; i++) {
-        spawnMagicSpark(px + fx * 2.05, py + 1.52, pz + fz * 2.05, i % 2 === 0 ? def.hex : 0xffffff, 3.2, 0.11, 0.36);
-      }
-    }
-
-    // FASE 3: Tangan satunya membuat pola sihir -> Sinar energi menyalur -> Kartu berubah jadi Mandala Sihir 3D!
-    if (a.elapsed < MORPH_END) {
-      const u = (a.elapsed - TOSS_END) / (MORPH_END - TOSS_END);
-      const ease = 1 - Math.pow(1 - u, 2);
-      const tx = px + fx * 2.05;
-      const ty = py + 1.52 + Math.sin(u * Math.PI) * 0.12;
-      const tz = pz + fz * 2.05;
-      const rx = Math.cos(yAng), rz = -Math.sin(yAng);
-
-      // Tangan satunya menggambar pola melingkar bercahaya di depan tubuh
-      const traceAng = u * Math.PI * 2.5;
-      const hx = px + fx * 0.88 + rx * (-0.24 + Math.cos(traceAng) * 0.22);
-      const hy = py + 1.50 + Math.sin(traceAng) * 0.22;
-      const hz = pz + fz * 0.88 + rz * (-0.24 + Math.cos(traceAng) * 0.22);
-      if (a.handSigil) {
-        a.handSigil.position.set(hx, hy, hz);
-        a.handSigil.rotation.set(0, yAng, u * 12.0);
-        a.handSigil.scale.setScalar(0.55 + Math.sin(u * Math.PI) * 0.35);
-        if (a.handSigil.userData && a.handSigil.userData.innerGrp) {
-          a.handSigil.userData.innerGrp.rotation.z = -u * 18.0;
-        }
-      }
-
-      // Sinar energi menyambung dari pola tangan ke Mandala kartu!
-      if (a.linkBeam) {
-        a.linkBeam.position.set((hx + tx) * 0.5, (hy + ty) * 0.5, (hz + tz) * 0.5);
-        a.linkBeam.rotation.set(Math.PI / 2, yAng, 0);
-        const pulse = 0.75 + Math.sin(u * Math.PI * 6) * 0.35;
-        a.linkBeam.scale.set(pulse, 1.0, pulse);
-      }
-
-      // Kartu berputar hiper-cepat lalu terserap ke inti Mandala!
-      if (a.worldCard) {
-        a.worldCard.position.set(tx, ty, tz);
-        a.worldCard.rotation.y += dt * (20 + u * 34);
-        const cardScale = Math.max(0.01, 1.25 - ease * 1.24);
-        a.worldCard.scale.setScalar(cardScale);
-        if (u > 0.82) a.worldCard.visible = false;
-      }
-
-      // Mandala Sihir 3D membesar megah menggantikan kartu!
-      if (a.worldSigil) {
-        a.worldSigil.position.set(tx, ty, tz);
-        a.worldSigil.rotation.set(0, yAng, u * 8.5);
-        const sPop = 0.20 + ease * 1.15 + Math.sin(u * Math.PI) * 0.18;
-        a.worldSigil.scale.setScalar(sPop);
-        if (a.worldSigil.userData && a.worldSigil.userData.innerGrp) {
-          a.worldSigil.userData.innerGrp.rotation.z = -u * 15.0;
-        }
-        if (a.worldSigil.userData && a.worldSigil.userData.core) {
-          a.worldSigil.userData.core.rotation.x += dt * 12;
-          a.worldSigil.userData.core.rotation.y += dt * 15;
-        }
-        if (a.worldSigil.userData && a.worldSigil.userData.coreRing) {
-          a.worldSigil.userData.coreRing.rotation.y += dt * 14;
-        }
-      }
-
-      // Pusaran partikel berkilau deras saat transformasi
-      if (Math.random() < 0.85) {
-        spawnMagicSpark(tx + (Math.random() - 0.5) * 0.9, ty + (Math.random() - 0.5) * 0.9, tz + (Math.random() - 0.5) * 0.9, Math.random() < 0.45 ? def.hex : (Math.random() < 0.5 ? 0xfef08a : 0xffffff), 2.4, 0.095, 0.32);
-      }
-      return;
-    }
-
-    // FASE 4: Luncurkan Mandala Sihir 3D raksasa ke musuh!
-    if (!a.launched) {
-      a.launched = true;
-      disposeMeshSafe(a.worldCard);
-      disposeMeshSafe(a.handSigil);
-      disposeMeshSafe(a.linkBeam);
-      a.worldCard = null;
-      a.handSigil = null;
-      a.linkBeam = null;
-      triggerTarotFlash(def.color || '#f0b95a', 0.30);
-      const launchPos = a.worldSigil ? a.worldSigil.position.clone() : new THREE.Vector3(px + fx * 2.05, py + 1.52, pz + fz * 2.05);
-      if (a.worldSigil) a.worldSigil.scale.setScalar(1.18);
-      launchTarotProjectile(a.key, a.worldSigil, launchPos, yAng);
-      a.worldSigil = null;
-    }
-
-    const tRec = (a.elapsed - MORPH_END) / (RECOVER_END - MORPH_END);
-    if (tRec < 1) {
-      const back = 1 - tRec;
+    const t2 = (a.elapsed - DRAW_DUR) / FLICK_DUR;
+    if (t2 < 1) {
+      const flick = Math.sin(t2 * Math.PI);
+      const back = 1 - t2;
       if (tb.bookMesh) {
-        tb.bookMesh.position.set(-0.02, -0.36 + 0.10 * back, 0.15 + 0.12 * back);
-        tb.bookMesh.rotation.set(0.32 - 0.32 * back, 0.38 - 0.16 * back, -0.18 + 0.08 * back);
+        tb.bookMesh.position.set(-0.02, -0.36 + 0.13 * back, 0.15 + 0.14 * back + 0.16 * flick);
+        tb.bookMesh.rotation.set(0.32 - 0.44 * back + 0.52 * flick, 0.38 - 0.22 * back, -0.18 + 0.12 * back);
       }
       if (tb.fpBook) {
-        tb.fpBook.position.set(-0.075 + 0.04 * back, -0.025 + 0.03 * back, -0.24 + 0.02 * back);
-        tb.fpBook.rotation.set(-0.22 - 0.26 * back, 0.45 - 0.18 * back, 0.12 - 0.10 * back);
+        tb.fpBook.position.set(-0.075 + 0.05 * back, -0.025 + 0.045 * back - 0.02 * flick, -0.24 + 0.03 * back - 0.08 * flick);
+        tb.fpBook.rotation.set(-0.22 - 0.36 * back - 0.48 * flick, 0.45 - 0.26 * back, 0.12 - 0.16 * back);
       }
     } else {
       resetBookPose();
@@ -1140,7 +757,7 @@
     }
     const slot = getActiveSlot();
     if (slot < 0) {
-      toast('Buku Tarot kosong! Kalahkan musuh/bos untuk peluang drop 3% Kartu Limited.');
+      toast('Buku Tarot kosong! Kalahkan musuh/bos untuk peluang drop 0,1% Kartu Limited.');
       return;
     }
 
@@ -1158,7 +775,9 @@
     if (!tb.coverTex) tb.coverTex = new THREE.TextureLoader().load('tarot-book.png');
 
     if (tb.throwAnim) {
-      cleanupThrowAnim(tb.throwAnim);
+      disposeMeshSafe(tb.throwAnim.tpCard);
+      disposeMeshSafe(tb.throwAnim.fpCard);
+      resetBookPose();
       tb.throwAnim = null;
     }
 
@@ -1176,13 +795,8 @@
       tb.fpBook.add(fpCard);
     }
 
-    if (typeof window.__nbRecordAiEvent === 'function') window.__nbRecordAiEvent('tarot');
-    if (typeof window.__nbDailyTrack === 'function') window.__nbDailyTrack('tarot', 1);
     playTarotSfx('draw');
-    tb.throwAnim = {
-      key, elapsed: 0, tossed: false, sigilSpawned: false, launched: false,
-      tpCard, fpCard, worldCard: null, worldSigil: null, handSigil: null
-    };
+    tb.throwAnim = { key, elapsed: 0, launched: false, tpCard, fpCard };
   }
 
   // =========================================================================
@@ -1259,8 +873,8 @@
       <div class="tbHead">
         <img src="tarot-book.png" alt="Buku Tarot">
         <div>
-          <h2>Buku Kartu Tarot <span class="tbBadge tbRare">LIMITED • 3% Drop</span></h2>
-          <div class="tbSub">Kartu <b>tersimpan permanen</b> dan tidak akan hilang selama belum dipakai. Hanya bisa diperoleh dari kill musuh/bos dengan peluang <b>10%</b>.</div>
+          <h2>Buku Kartu Tarot <span class="tbBadge tbRare">LIMITED • 0,1% Drop</span></h2>
+          <div class="tbSub">Kartu <b>tersimpan permanen</b> dan tidak akan hilang selama belum dipakai. Hanya bisa diperoleh dari kill musuh/bos dengan peluang <b>0,1%</b>.</div>
         </div>
       </div>
       <div class="tbPages">
@@ -1271,7 +885,6 @@
         <div class="tbPage">
           <h3><span>Kartu Dipilih &amp; Tangan</span><span class="tbBadge" id="tbHoldTag">Senjata</span></h3>
           <div class="tbDetailBox" id="tbDetail"></div>
-          <button class="tbHoldBtn" id="tbGiveawayBtn" style="display:none;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;border-color:#fde68a">🎁 Klaim Giveaway 10 Kartu 3D</button>
           <button class="tbHoldBtn" id="tbHoldBtn">Pegang Buku Tarot</button>
           <h3 style="margin-top:4px"><span>Catatan Efek Kartu</span></h3>
           <div class="tbGuideList" id="tbGuide"></div>
@@ -1362,7 +975,7 @@
     } else {
       detail.innerHTML = `
         <div style="font-weight:700;font-size:12.5px;color:#cfc2a4;margin-bottom:3px">Belum Ada Kartu Limited</div>
-        <div class="tbSub">Kalahkan hantu atau bos untuk peluang drop <b>3%</b>. Kartu yang sudah didapat tersimpan permanen sampai dipakai.</div>
+        <div class="tbSub">Kalahkan hantu atau bos untuk peluang drop <b>0,1%</b>. Kartu yang sudah didapat tersimpan permanen sampai dipakai.</div>
       `;
     }
 
@@ -1372,29 +985,6 @@
     holdTag.textContent = isBook ? 'Buku Tarot' : 'Senjata';
     holdBtn.classList.toggle('bookOn', isBook);
     holdBtn.textContent = isBook ? 'Beralih ke Senjata (Lepas Buku)' : 'Pegang Buku Tarot di Tangan Kiri';
-
-    const gvBtn = document.getElementById('tbGiveawayBtn');
-    if (gvBtn) {
-      const ev = window.__nbOtaEvent;
-      const canGv = !!(ev && ev.id && ev.reward && ev.reward.grantAllCards);
-      const gvKey = canGv ? ('nb_tarot_gv_done_' + ev.id) : '';
-      let gvDone = false;
-      try { gvDone = !!(gvKey && localStorage.getItem(gvKey)); } catch (_) {}
-      const missingCards = GLB_CARD_KEYS.some(k => arr.indexOf(k) === -1);
-      if (canGv && (!gvDone || missingCards)) {
-        gvBtn.style.display = 'block';
-        gvBtn.textContent = '🎁 Klaim Giveaway 10 Kartu 3D (' + (ev.title || 'Event 1 Jam') + ')';
-        gvBtn.onclick = () => {
-          const added = window.__nbGrantAllTarotCards('all_glb');
-          try { if (gvKey) localStorage.setItem(gvKey, String(Date.now())); } catch (_) {}
-          renderBookModal();
-          refreshHudButtons();
-          toast(added > 0 ? ('🎁 Giveaway diklaim! +' + added + ' Kartu Tarot 3D masuk ke Buku Tarot!') : '✓ Semua 10 Kartu Tarot 3D sudah ada di Brankas!');
-        };
-      } else {
-        gvBtn.style.display = 'none';
-      }
-    }
 
     const guide = document.getElementById('tbGuide');
     if (!guide.dataset.ready) {
@@ -1469,27 +1059,6 @@
 
   const NB_REF = window.NB = window.NB || { fn: {}, G: {}, W: {} };
   NB_REF.fn = NB_REF.fn || {};
-  window.__nbGrantAllTarotCards = NB_REF.fn.grantTarotCards = function (listOrMode) {
-    const arr = ensureBookData();
-    if (!arr) return 0;
-    const keys = (listOrMode === 'all_glb')
-      ? GLB_CARD_KEYS.slice()
-      : (listOrMode === 'all' ? CARD_KEYS.slice() : (Array.isArray(listOrMode) ? listOrMode : []));
-    let added = 0;
-    for (let k = 0; k < keys.length; k++) {
-      const key = keys[k];
-      if (!CARD_DEFS[key]) continue;
-      if (arr.indexOf(key) !== -1) continue; // sudah punya kartu ini
-      if (storeCardInBook(key)) added++;
-    }
-    if (added > 0) {
-      playTarotSfx('drop');
-      refreshHudButtons();
-      if (tb.open) renderBookModal();
-    }
-    return added;
-  };
-
   NB_REF.fn.applyCardAnimPose = function (armRNode, armLNode) {
     // 1. Animasi tangan mengambil Kartu Pagi (reach & angkat kartu emas dengan mulus!)
     if (pickupAnimT > 0) {
@@ -1504,53 +1073,18 @@
       }
       return true;
     }
-    // 2. Animasi 2 tangan: Ambil kartu -> Lempar kartu -> Tangan satunya membuat pola sihir -> Dorong meluncur!
+    // 2. Animasi tangan menarik & melempar Kartu Tarot dari Buku!
     if (tb.throwAnim) {
       const a = tb.throwAnim;
-      const t = a.elapsed;
-      if (t < 0.18) {
-        // Fase 1: Tangan kanan mengambil kartu dari Buku Tarot di tangan kiri
-        const p = Math.sin((t / 0.18) * Math.PI * 0.5);
-        if (armLNode && armLNode.rotation) armLNode.rotation.x = -0.88 * p;
-        if (armRNode && armRNode.rotation) {
-          armRNode.rotation.x = -1.05 * p;
-          armRNode.rotation.z = 0.32 * p;
-        }
-      } else if (t < 0.34) {
-        // Fase 2: Tangan kanan melempar kartu ke depan, tangan kiri mulai naik
-        const u = (t - 0.18) / 0.16;
-        const flick = Math.sin(u * Math.PI);
-        if (armRNode && armRNode.rotation) {
-          armRNode.rotation.x = -1.05 - 0.45 * flick;
-          armRNode.rotation.z = 0.32 * (1 - u);
-        }
-        if (armLNode && armLNode.rotation) {
-          armLNode.rotation.x = -0.88 - 0.38 * u;
-        }
-      } else if (t < 0.66) {
-        // Fase 3: Tangan kiri menggambar pola sihir melingkar di udara!
-        const u = (t - 0.34) / 0.32;
-        const ang = u * Math.PI * 2;
-        if (armLNode && armLNode.rotation) {
-          armLNode.rotation.x = -1.28 + Math.sin(ang) * 0.28;
-          armLNode.rotation.z = -0.22 + Math.cos(ang) * 0.32;
-        }
-        if (armRNode && armRNode.rotation) {
-          armRNode.rotation.x = -1.18 + Math.sin(u * Math.PI) * 0.16;
-          armRNode.rotation.z = 0.12;
-        }
-      } else {
-        // Fase 4: Dorongan meluncur lalu kembali normal
-        const u = Math.min(1, (t - 0.66) / 0.16);
-        const k = 1 - u;
-        if (armLNode && armLNode.rotation) {
-          armLNode.rotation.x = -1.45 * k;
-          armLNode.rotation.z = 0;
-        }
-        if (armRNode && armRNode.rotation) {
-          armRNode.rotation.x = -1.35 * k;
-          armRNode.rotation.z = 0;
-        }
+      const total = 0.38;
+      const u = Math.min(1, a.elapsed / total);
+      const drawP = u < 0.52 ? Math.sin((u / 0.52) * Math.PI * 0.5) : Math.max(0, 1 - (u - 0.52) / 0.48);
+      const flick = u >= 0.52 ? Math.sin(((u - 0.52) / 0.48) * Math.PI) : 0;
+      if (armLNode && armLNode.rotation) {
+        armLNode.rotation.x = armLNode.rotation.x * (1 - drawP) + (-0.95 - flick * 0.45) * drawP;
+      }
+      if (armRNode && armRNode.rotation) {
+        armRNode.rotation.x = armRNode.rotation.x * (1 - drawP) + (-1.10 + flick * 0.72) * drawP;
       }
       return true;
     }
@@ -1608,30 +1142,7 @@
       pr.life -= dt;
       pr.mesh.position.x += pr.vx * dt;
       pr.mesh.position.z += pr.vz * dt;
-      pr.mesh.rotation.z += dt * 16;
-      if (pr.mesh.userData && pr.mesh.userData.innerGrp) {
-        pr.mesh.userData.innerGrp.rotation.z -= dt * 24;
-      }
-      pr.trailT = (pr.trailT || 0) + dt;
-      if (pr.trailT >= 0.022) {
-        pr.trailT = 0;
-        for (let s = 0; s < 2; s++) {
-          spawnMagicSpark(
-            pr.mesh.position.x + (Math.random() - 0.5) * 0.55,
-            pr.mesh.position.y + (Math.random() - 0.5) * 0.55,
-            pr.mesh.position.z + (Math.random() - 0.5) * 0.55,
-            s === 0 ? (pr.hex || 0xf0b95a) : 0xffffff,
-            1.8, 0.10, 0.34
-          );
-        }
-        // Jejak cincin sihir tipis tertinggal di udara saat Mandala meluncur!
-        const trMat = new THREE.MeshBasicMaterial({ color: pr.hex || 0xf0b95a, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-        const trRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.44, 18), trMat);
-        trRing.position.set(pr.mesh.position.x, pr.mesh.position.y, pr.mesh.position.z);
-        trRing.rotation.set(0, pr.mesh.rotation.y, 0);
-        scene.add(trRing);
-        tb.fx.push({ mesh: trRing, mat: trMat, vx: 0, vy: 0, vz: 0, life: 0.26, maxLife: 0.26, grow: 2.2, ring: true });
-      }
+      pr.mesh.rotation.y += dt * 22;
 
       let hit = pr.life <= 0 || (st === 'play' && typeof mBlk === 'function' && mBlk(pr.mesh.position.x, pr.mesh.position.z));
       if (!hit && typeof wr !== 'undefined' && Array.isArray(wr)) {
@@ -1662,24 +1173,18 @@
       }
     }
 
-    // 2. Animasi & cleanup efek ledakan & partikel sihir 3D (mendukung Mesh & Group)
+    // 2. Animasi & cleanup efek ledakan 3D
     for (let i = tb.fx.length - 1; i >= 0; i--) {
       const f = tb.fx[i];
       f.life -= dt;
       if (f.life <= 0) {
-        disposeMeshSafe(f.mesh);
+        if (typeof scene !== 'undefined') scene.remove(f.mesh);
+        f.mesh.geometry.dispose();
+        f.mat.dispose();
         tb.fx.splice(i, 1);
       } else {
         const p = f.life / f.maxLife;
-        if (f.mat) f.mat.opacity = p * 0.9;
-        if (f.mats && f.mats.length) {
-          for (let m = 0; m < f.mats.length; m++) f.mats[m].opacity = p * 0.9;
-        }
-        if (f.spinZ) f.mesh.rotation.z += dt * f.spinZ;
-        if (f.spinY) f.mesh.rotation.y += dt * f.spinY;
-        if (f.mesh.userData && f.mesh.userData.innerGrp) {
-          f.mesh.userData.innerGrp.rotation.z -= dt * 6.5;
-        }
+        f.mat.opacity = p * 0.9;
         if (f.grow > 0) {
           const s = 1 + (1 - p) * f.grow;
           if (f.ring) f.mesh.scale.set(s, s, 1);
@@ -1688,7 +1193,7 @@
           f.mesh.position.x += f.vx * dt;
           f.mesh.position.y += f.vy * dt;
           f.mesh.position.z += f.vz * dt;
-          if (!f.noGravity) f.vy -= 12 * dt;
+          f.vy -= 12 * dt;
           f.mesh.rotation.x += dt * 8;
           f.mesh.rotation.y += dt * 8;
         }
@@ -1800,206 +1305,6 @@
       shTag.textContent = txt;
     }
   }
-
-  // =========================================================================
-  // 8. MENU EVENT HARIAN & MISI HARIAN (HADIAH 1 KARTU TAROT, EXP, EMBUN, ESENS)
-  // =========================================================================
-  const DAILY_KEY = 'nb-daily-missions-v1';
-  const DAILY_MISSIONS = [
-    { id: 'ghost', title: 'Pemburu Kabut', desc: 'Kalahkan 5 Hantu di Batavia / Hutan Pinus', target: 5, tarot: 1, xp: 150, mat: 1, es: 1 },
-    { id: 'round', title: 'Penjelajah Malam', desc: 'Selesaikan 1 Ronde (Batavia / Hutan Pinus / Domain)', target: 1, tarot: 0, xp: 80, mat: 2, es: 2 },
-    { id: 'boss', title: 'Penakluk Bos', desc: 'Kalahkan 1 Bos Utama atau Bos Domain', target: 1, tarot: 1, xp: 220, mat: 3, es: 3 },
-    { id: 'tarot', title: 'Ahli Mantra Tarot', desc: 'Lempar 1 Kartu Tarot ke musuh', target: 1, tarot: 0, xp: 120, mat: 2, es: 2 }
-  ];
-
-  function todayKey() {
-    const d = new Date();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return d.getFullYear() + '-' + m + '-' + day;
-  }
-
-  function loadDailyState() {
-    const tk = todayKey();
-    let st = { date: tk, prog: {}, claimed: {} };
-    try {
-      const raw = localStorage.getItem(DAILY_KEY);
-      if (raw) {
-        const p = JSON.parse(raw);
-        if (p && p.date === tk) st = p;
-      }
-    } catch (e) {}
-    if (!st.prog || typeof st.prog !== 'object') st.prog = {};
-    if (!st.claimed || typeof st.claimed !== 'object') st.claimed = {};
-    return st;
-  }
-
-  let dailyState = loadDailyState();
-  function saveDailyState() {
-    try { localStorage.setItem(DAILY_KEY, JSON.stringify(dailyState)); } catch (e) {}
-  }
-
-  function syncDailyDate() {
-    const tk = todayKey();
-    if (dailyState.date !== tk) {
-      dailyState = { date: tk, prog: {}, claimed: {} };
-      saveDailyState();
-    }
-  }
-
-  const dailyCss = document.createElement('style');
-  dailyCss.textContent = `
-    #bDailyEvent{position:fixed;left:calc(env(safe-area-inset-left,0px) + 136px);top:calc(env(safe-area-inset-top,0px) + 106px);height:28px;padding:0 11px;border-radius:14px;border:1.5px solid #fbbf24aa;background:rgba(22,16,12,.88);color:#fde68a;font:inherit;font-size:11.5px;font-weight:700;z-index:7;cursor:pointer;display:none;align-items:center;gap:6px;white-space:nowrap;user-select:none;-webkit-user-select:none}
-    #bDailyEvent:active{transform:scale(.95)}
-    #bDailyDot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399;display:none}
-    #nbDailyModal{position:fixed;inset:0;z-index:38;background:rgba(8,8,12,.86);display:none;align-items:center;justify-content:center;padding:14px}
-    #nbDailyModal.open{display:flex}
-    .nbDailyBox{width:min(480px,95vw);max-height:88vh;overflow-y:auto;background:linear-gradient(145deg,#211710,#131620);border:2px solid #f0b95a;border-radius:14px;padding:15px;color:#efe3c6;font-family:inherit;position:relative;box-shadow:0 16px 40px rgba(0,0,0,.78)}
-    .nbDailyItem{background:rgba(14,12,10,.72);border:1px solid #d4a04a44;border-radius:10px;padding:10px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-    .nbDailyBtn{padding:6px 12px;border-radius:8px;border:1px solid #f0b95a;background:#2b1f15;color:#f0b95a;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
-    .nbDailyBtn.ready{background:linear-gradient(135deg,#059669,#047857);border-color:#6ee7b7;color:#fff}
-    .nbDailyBtn:disabled{opacity:.48;cursor:default}
-  `;
-  document.head.appendChild(dailyCss);
-
-  const oldDailyBtn = document.getElementById('bDailyEvent');
-  if (oldDailyBtn) oldDailyBtn.remove();
-  const bDaily = document.createElement('button');
-  bDaily.id = 'bDailyEvent';
-  bDaily.type = 'button';
-  bDaily.innerHTML = '<span>🎯 Misi Harian</span><span id="bDailyDot"></span>';
-  document.body.appendChild(bDaily);
-
-  const oldDailyModal = document.getElementById('nbDailyModal');
-  if (oldDailyModal) oldDailyModal.remove();
-  const dailyModal = document.createElement('div');
-  dailyModal.id = 'nbDailyModal';
-  dailyModal.innerHTML = '<div class="nbDailyBox"><button class="tbX" id="nbDailyClose" type="button">✕</button><h2 style="margin:0 0 4px;font-size:18px;color:#fbbf24">🎯 Event &amp; Misi Harian</h2><div class="tbSub" id="nbDailySub"></div><div id="nbDailyList"></div></div>';
-  document.body.appendChild(dailyModal);
-
-  function hasClaimableDaily() {
-    syncDailyDate();
-    for (let i = 0; i < DAILY_MISSIONS.length; i++) {
-      const m = DAILY_MISSIONS[i];
-      const cur = Math.min(m.target, Number(dailyState.prog[m.id]) || 0);
-      if (cur >= m.target && !dailyState.claimed[m.id]) return true;
-    }
-    return false;
-  }
-
-  function refreshDailyBadge() {
-    const st = typeof state !== 'undefined' ? state : 'idle';
-    const show = (st === 'hub' || st === 'talk');
-    bDaily.style.display = show ? 'flex' : 'none';
-    const dot = document.getElementById('bDailyDot');
-    if (dot) dot.style.display = hasClaimableDaily() ? 'inline-block' : 'none';
-  }
-
-  function claimDailyMission(m) {
-    syncDailyDate();
-    const cur = Math.min(m.target, Number(dailyState.prog[m.id]) || 0);
-    if (cur < m.target || dailyState.claimed[m.id]) return;
-
-    let grantedCard = null;
-    if (m.tarot > 0) {
-      const pool = GLB_CARD_KEYS.length ? GLB_CARD_KEYS : CARD_KEYS;
-      const key = pool[Math.floor(Math.random() * pool.length)];
-      if (!storeCardInBook(key)) {
-        toast('Buku Tarot penuh (' + MAX_SLOTS + '/' + MAX_SLOTS + ')! Pakai 1 kartu dulu untuk klaim hadiah Tarot.');
-        return;
-      }
-      grantedCard = CARD_DEFS[key];
-    }
-
-    dailyState.claimed[m.id] = true;
-    saveDailyState();
-
-    if (typeof window.gain === 'function') {
-      window.gain(m.xp || 0, m.mat || 0, m.es || 0);
-    } else if (typeof SV !== 'undefined' && SV) {
-      SV.xp = (SV.xp || 0) + (m.xp || 0);
-      SV.mat = (SV.mat || 0) + (m.mat || 0);
-      SV.es = (SV.es || 0) + (m.es || 0);
-      if (typeof window.__nbSyncAc === 'function') window.__nbSyncAc();
-      if (typeof window.persist === 'function') window.persist(false);
-      if (typeof window.hud === 'function') window.hud();
-    }
-    playTarotSfx('drop');
-    refreshHudButtons();
-    if (tb.open) renderBookModal();
-    renderDailyModal();
-    refreshDailyBadge();
-    toast(
-      '🎉 Klaim ' + m.title + '!' +
-      (grantedCard ? (' Dapat Kartu ' + grantedCard.arcana + ' ' + grantedCard.name + '!') : '') +
-      ' (+' + m.xp + ' EXP, +' + m.mat + ' Embun, +' + m.es + ' Esens)'
-    );
-  }
-
-  function renderDailyModal() {
-    syncDailyDate();
-    const sub = document.getElementById('nbDailySub');
-    const list = document.getElementById('nbDailyList');
-    if (sub) sub.textContent = 'Reset setiap hari (' + dailyState.date + ') • Selesaikan misi untuk mendapat Kartu Tarot, EXP, Embun & Esens!';
-    if (!list) return;
-    list.innerHTML = '';
-    DAILY_MISSIONS.forEach(m => {
-      const cur = Math.min(m.target, Number(dailyState.prog[m.id]) || 0);
-      const done = cur >= m.target;
-      const claimed = !!dailyState.claimed[m.id];
-      const rewardParts = [];
-      if (m.tarot > 0) rewardParts.push('🃏 +' + m.tarot + ' Kartu Tarot');
-      if (m.xp > 0) rewardParts.push('✨ +' + m.xp + ' EXP');
-      if (m.mat > 0) rewardParts.push('💧 +' + m.mat + ' Embun');
-      if (m.es > 0) rewardParts.push('🔮 +' + m.es + ' Esens');
-
-      const row = document.createElement('div');
-      row.className = 'nbDailyItem';
-      row.innerHTML = `
-        <div style="min-width:0">
-          <div style="font-size:13px;font-weight:700;color:#fde68a">${m.title} <span style="font-size:11px;color:#94a3b8">(${cur}/${m.target})</span></div>
-          <div style="font-size:11px;color:#d6c9ae;margin-top:2px">${m.desc}</div>
-          <div style="font-size:10.5px;color:#5eead4;margin-top:4px">${rewardParts.join(' • ')}</div>
-        </div>
-        <button type="button" class="nbDailyBtn ${done && !claimed ? 'ready' : ''}" ${(!done || claimed) ? 'disabled' : ''}>
-          ${claimed ? '✓ Diklaim' : (done ? 'Klaim' : cur + '/' + m.target)}
-        </button>`;
-      const btn = row.querySelector('button');
-      if (done && !claimed) btn.onclick = () => claimDailyMission(m);
-      list.appendChild(row);
-    });
-  }
-
-  window.__nbOpenDailyEvent = function () {
-    renderDailyModal();
-    dailyModal.classList.add('open');
-  };
-  window.__nbDailyTrack = function (id, inc) {
-    syncDailyDate();
-    const m = DAILY_MISSIONS.find(x => x.id === id);
-    if (!m) return;
-    const prev = Number(dailyState.prog[id]) || 0;
-    const next = Math.min(m.target, prev + (Number(inc) || 1));
-    if (next !== prev) {
-      dailyState.prog[id] = next;
-      saveDailyState();
-      refreshDailyBadge();
-      if (next >= m.target && prev < m.target && !dailyState.claimed[id]) {
-        toast('🎯 Misi Harian selesai: ' + m.title + '! Buka Event Harian untuk klaim.');
-      }
-    }
-  };
-
-  bDaily.onclick = window.__nbOpenDailyEvent;
-  document.getElementById('nbDailyClose').onclick = () => dailyModal.classList.remove('open');
-  dailyModal.addEventListener('click', e => { if (e.target === dailyModal) dailyModal.classList.remove('open'); });
-
-  // Refresh badge secara ringan di tarotTick
-  const _origRefreshHudButtons = refreshHudButtons;
-  refreshHudButtons = function () {
-    _origRefreshHudButtons();
-    refreshDailyBadge();
-  };
 
   requestAnimationFrame(tarotTick);
 })();
