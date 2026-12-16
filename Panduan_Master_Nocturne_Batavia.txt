@@ -1,0 +1,1014 @@
+================================================================================
+                  PANDUAN MASTER & SERAH TERIMA PROYEK
+                          !NOCTURNE BATAVIA!
+================================================================================
+Dokumen Lengkap: Arsitektur Proyek, Setup Termux dari Nol, Menu mvupdate &
+nbupdate, Cara Tambah/Hapus Monster lewat OTA, Cara Buat Event Terbatas OTA,
+Kumpulan Prompt/Command Siap Pakai untuk AI (BETA & ORIGINAL OTA), Daftar
+Lengkap Fitur Game, Riwayat Bug Fix, Troubleshooting & Aturan Keras Proyek.
+================================================================================
+
+
+================================================================================
+BAGIAN 1: IDENTITAS, REPOSITORY & ARSITEKTUR LENGKAP PROYEK
+================================================================================
+
+1.1 IDENTITAS APLIKASI
+----------------------
+Nama Game          : !Nocturne Batavia! (sebelumnya: Kabut Abu-abu)
+Genre              : Gothic Detective-Horror 3D (Latar Nusantara / Batavia)
+Platform & Engine  : Android WebView + Three.js r128 (Landscape Fullscreen)
+Application ID     : com.kabutabuabu.game
+Keystore Rilis     : app/release.p12
+                     (SANGAT PENTING: Jangan pernah hapus atau ganti file ini!
+                      Keystore berbeda membuat APK tidak bisa menimpa instalasi
+                      lama dan memaksa uninstall sehingga save data pemain hilang)
+Konfigurasi Build  : ~/nocturne/app/build.gradle baris 15:
+                     versionCode (200 + runNum)
+Versi APK Terakhir : 7.38 (versionCode 238, hasil push commit c35fdc0)
+
+1.2 DUA REPOSITORY GITHUB (DUA CHANNEL: BETA VS ORIGINAL)
+---------------------------------------------------------
+Proyek ini memakai arsitektur 2 repo terpisah agar eksperimen BETA tidak pernah
+merusak game pemain umum (ORIGINAL Live):
+
+1. REPO UTAMA (PRIVATE) — Source Code Game & Auto-Build APK
+   - URL GitHub    : https://github.com/zhakejs/Nocturne-Batavia
+   - Folder Termux : ~/nocturne
+   - Workflow CI   : .github/workflows/build-apk.yml
+   - Cara Kerja    : Setiap kali kamu menjalankan git push ke branch main,
+                     GitHub Actions otomatis mengkompilasi proyek Android
+                     menjadi file .apk yang sudah ditandatangani dengan
+                     app/release.p12, lalu mengunggahnya ke GitHub Releases
+                     (tag terbaru / latest & beta-bXX).
+   - Kegunaan      : Khusus pengembangan, pengetesan internal (BETA), dan
+                     pembuatan APK resmi versi baru.
+
+2. REPO OTA SERVER (PUBLIC) — Hot-Patch & Live Event ORIGINAL
+   - URL GitHub    : https://github.com/zhakejs/Nocturne-Batavia-OTA
+   - Raw Base URL  : https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/
+   - Folder Termux : ~/nocturne-ota
+   - Workflow CI   : .github/workflows/auto-ota.yml (manual workflow_dispatch)
+   - Cara Kerja    : Menyajikan manifest.json (daftar patch JS/JSON/GLB beserta
+                     hash SHA-256) dan events.json (daftar event terbatas).
+                     Saat pemain membuka game dalam kondisi online, OtaManager
+                     otomatis mengecek versi manifest & events, mengunduh file
+                     baru, memverifikasi SHA-256, dan menerapkannya lewat
+                     WebViewAssetLoader overlay tanpa perlu install ulang APK.
+   - Kegunaan      : Rilis resmi ke semua pemain (ORIGINAL Live) setelah lolos
+                     uji di BETA. Hanya boleh dipublish lewat mvupdate menu 4-6
+                     dengan konfirmasi wajib mengetik: RILIS.
+
+1.3 ALUR KERJA 2 CHANNEL (RINGKASAN)
+------------------------------------
+  Edit kode / terima ZIP patch dari AI
+          |
+          v
+  Pasang ke ~/nocturne -> git push (mvupdate menu 2)
+          |
+          v
+  GitHub Actions otomatis build APK BETA (versionCode = 200 + runNum)
+          |
+          v
+  Install otomatis ke HP sendiri & HP teman via: nbupdate (mvupdate menu 1)
+          |
+          v
+  Tes mabar & cek semua fitur di HP (BETA)
+          |
+     [Aman & Bebas Bug?]
+          | Ya
+          v
+  Salin file patch ke ~/nocturne-ota/beta/patches/ (Draft BETA)
+          |
+          v
+  Cek status via mvupdate menu 7 -> Publish via mvupdate menu 4 -> pilih a -> ketik RILIS
+          |
+          v
+  manifest.json / events.json terupdate di GitHub OTA (ORIGINAL Live)
+          |
+          v
+  Semua pemain ORIGINAL otomatis menerima update saat buka game sambil online
+
+1.4 TIGA FILE JAVA NATIVE (app/src/main/java/com/kabutabuabu/game/)
+-------------------------------------------------------------------
+1. MainActivity.java
+   - Membuka WebView fullscreen landscape dengan WebViewAssetLoader.
+   - Menghubungkan JavaScript game dengan fitur native Android (audio, storage,
+     LAN bridge, OTA bridge, dan kontrol layar).
+2. LanManager.java
+   - Mengelola penemuan perangkat (LAN discovery) dan komunikasi socket untuk
+     mode multiplayer LAN Co-op antar HP dalam satu jaringan Wi-Fi / hotspot.
+3. OtaManager.java
+   - Mengelola folder overlay OTA di penyimpanan internal aplikasi.
+   - Memverifikasi integritas setiap file unduhan dengan hash SHA-256.
+   - Memiliki fungsi clearStaleOtaIfApkUpdated() yang otomatis menghapus folder
+     cache OTA lama setiap kali PackageInfo.lastUpdateTime berubah (saat user
+     menginstall APK baru), sehingga file OTA lama tidak menimpa aset APK baru.
+
+1.5 PETA LENGKAP SELURUH MODUL JAVASCRIPT (app/src/main/assets/)
+----------------------------------------------------------------
+A. File Utama & Subsistem Mandiri (Root assets/):
+   - index.html             : Kerangka HTML utama & urutan muat skrip WebView.
+                              (Jangan diubah sembarangan!)
+   - lan-coop.js            : Sistem LAN Co-op, sinkronisasi peer lintas versi,
+                              Boss Kebal Stun, Autonomous Boss AI Agent & Squad
+                              Commander, serta modal Otak AI Offline.
+   - online-voice-ac.js     : Sistem voice chat multiplayer co-op.
+   - tarot-book.js          : Sistem Buku Tarot 3D, koleksi, dan interaksi kartu.
+   - glb-loader.js          : Loader model 3D berformat .glb (GLTF).
+   - seasons.js             : Sistem musim, atmosfer langit, dan perubahan cuaca.
+   - polish-overhaul.js     : Poles visual, animasi, dan pengalaman bermain.
+   - world-expansion.js     : Ekspansi dunia, area tambahan, dan konten jelajah.
+   - loading-card.png       : Aset gambar kartu loading.
+   - tarot-book.png         : Aset gambar buku tarot.
+
+B. Folder modules/core/ (Inti State, Kamera & Performa Dasar):
+   - nb-state.js            : Penyimpanan state global game (window.NB).
+   - nb-engine.js           : Inisialisasi & penggerak utama engine.
+   - movement-camera.js     : Kontrol pergerakan pemain, sudut pandang & kamera.
+   - realm-collision.js     : Sistem deteksi tabrakan (collision) tiap realm.
+   - perf-engine.js         : Pengatur performa & kualitas dinamis dasar.
+   - memory-guard.js        : Pengawas konsumsi memori runtime.
+
+C. Folder modules/engine/ (Game Loop, Peta, Fisika & Client OTA):
+   - loop.js                : Main animation/update loop game.
+   - map-manager.js         : Pemuatan, transisi, dan pembersihan peta/realm.
+   - ota-updater.js         : Client OTA di sisi JS (cek manifest.json, cek
+                              events.json, tampilkan banner & modal event).
+   - real-physics.js        : Simulasi fisika & gravitasi karakter/objek.
+   - spatial-grid.js        : Grid spasial untuk mempercepat pencarian entitas.
+   - perf-batch.js          : Batching mesh/render untuk menjaga FPS stabil.
+   - vram-pool.js           : Pooling tekstur/geometri agar VRAM tidak bocor.
+   - memory-guard.js        : Guard memori di level engine.
+
+D. Folder modules/graphics/ (WebGL, Cahaya, Model 3D & VFX):
+   - gpu-backend.js         : Deteksi kemampuan GPU & konfigurasi WebGLRenderer.
+   - lighting-gfx.js        : Pencahayaan, penguncian DPR mobile (anti-kedip),
+                              batas shadowMap 1024, dan fungsi stabilizeFps.
+   - max-hd-preset.js       : Preset grafis kualitas tinggi (HD / Max).
+   - models-3d.js           : Manajemen dan pembangun model 3D.
+   - textures.js            : Generator & cache tekstur prosedural/gambar.
+   - fp-arm.js              : Model & animasi tangan first-person.
+   - combat-vfx.js          : Efek visual serangan, hit, dan pertarungan.
+   - cinematic-vfx.js       : Efek sinematik & efek kilat CSS (flashScreenVfx).
+   - magic-circles.js       : Lingkaran sihir & efek mantra 3D.
+
+E. Folder modules/world/ (Dekorasi, Map Khusus, Boss & Event Dunia):
+   - lobby-decor.js         : Dekorasi & suasana area Hub / Lobby.
+   - interactables.js       : Objek yang bisa diinteraksi pemain (NPC/portal/dll).
+   - map-gamelan.js         : Peta & mekanik realm Gamelan.
+   - map-lonceng.js         : Peta & mekanik realm Lonceng.
+   - realm-bosses.js        : Sistem pertarungan Boss di tiap realm.
+   - world-events.js        : Event atmosfer dunia & efek petir ringan CSS.
+
+F. Folder modules/monsters/ (Sistem Monster Modular OTA):
+   - monster-roster.js      : Pusat data monster, loader monsters.json,
+                              integrasi monster event OTA, dan engine animasi
+                              halus (6 gaya animasi tanpa kaku/jitter).
+   - monsters.json          : File konfigurasi JSON daftar monster aktif dan
+                              pool per realm (default APK: wraith saja).
+
+G. Folder modules/audio/ & modules/ui/:
+   - modules/audio/voice-sfx.js     : Efek suara, audio aksi & double-load guard.
+   - modules/ui/hooks-hud.js        : Hook tampilan HUD & indikator status.
+   - modules/ui/hud-layout-guard.js : Penjaga layout HUD di berbagai rasio layar.
+   - modules/ui/i18n.js             : Sistem lokalisasi / terjemahan teks.
+   - modules/ui/settings-guard.js   : Penjaga menu pengaturan & penyimpanan opsi.
+
+1.6 PETA LENGKAP ASET MODEL 3D (.glb) DI app/src/main/assets/models/
+--------------------------------------------------------------------
+- Karakter Pemain : detective.glb
+- NPC Dunia       : npc_penjaga.glb, npc_ratih.glb, npc_wiryo.glb
+- Tunggangan 3D   : garuda.glb, pegasus.glb, phoenix.glb
+- Boss 3D         : boss_priest.glb, boss_wendigo.glb
+- Monster Default : monster_wraith.glb
+                    (Hanya 1 monster bawaan APK agar ukuran APK tetap ramping;
+                     monster lainnya dikelola dinamis lewat OTA monsters.json)
+- Arsitektur 3D   : arch_candi_bentar.glb, arch_pendopo.glb,
+                    arch_stone_wall.glb, arch_village_house.glb
+- Properti 3D     : prop_bamboo.glb, prop_banyan.glb, prop_dead_tree.glb,
+                    prop_lantern.glb, prop_pendopo_gong.glb
+- 10 Kartu Tarot  : models/cards/card_01_Zepharion.glb
+                    models/cards/card_02_Nythera.glb
+                    models/cards/card_03_Valtor.glb
+                    models/cards/card_04_Sylvanna.glb
+                    models/cards/card_05_Thalassor.glb
+                    models/cards/card_06_Umbra.glb
+                    models/cards/card_07_Auriel.glb
+                    models/cards/card_08_Drakthar.glb
+                    models/cards/card_09_Morvaxis.glb
+                    models/cards/card_10_Xaldris.glb
+
+
+================================================================================
+BAGIAN 2: SETUP TERMUX & SHIZUKU DARI NOL (UNTUK HP TEMAN / HP BARU)
+================================================================================
+
+Sebelum memulai, pastikan pemilik repo sudah menambahkan akun GitHub teman
+sebagai Collaborator di:
+1. https://github.com/zhakejs/Nocturne-Batavia (Private Repo)
+2. https://github.com/zhakejs/Nocturne-Batavia-OTA (Public OTA Repo)
+
+LANGKAH 1: INSTALL PAKET DASAR TERMUX & IZIN PENYIMPANAN
+--------------------------------------------------------
+Buka aplikasi Termux (disarankan versi F-Droid / GitHub, bukan Play Store),
+lalu jalankan:
+
+  pkg update && pkg upgrade -y
+  pkg install -y git curl unzip gh python
+  termux-setup-storage
+
+Setujui pop-up izin akses penyimpanan Android agar folder ~/storage/downloads
+terhubung ke /sdcard/Download.
+
+LANGKAH 2: AKTIFKAN SHIZUKU & rish (AGAR INSTALL APK OTOMATIS TANPA PLAY PROTECT)
+---------------------------------------------------------------------------------
+1. Install aplikasi Shizuku di HP Android.
+2. Aktifkan Opsi Pengembang (Developer Options) -> aktifkan Wireless Debugging.
+3. Pairing dan jalankan layanan Shizuku sampai statusnya "Shizuku is running".
+4. Di aplikasi Shizuku, pilih "Use Shizuku in terminal apps" -> "Export files",
+   simpan ke folder Download (akan muncul file rish dan rish_shizuku.dex).
+5. Salin ke Termux dengan perintah:
+
+   cp /sdcard/Download/rish /sdcard/Download/rish_shizuku.dex "$PREFIX/bin/"
+   chmod +x "$PREFIX/bin/rish"
+
+6. Buka file "$PREFIX/bin/rish" dengan nano/sed dan ganti PKG (jika diminta)
+   menjadi com.termux.
+7. Uji koneksi Shizuku dengan perintah:
+
+   rish -c "echo SHIZUKU_OK"
+
+   Jika muncul tulisan SHIZUKU_OK, berarti Shizuku + Termux sudah terhubung.
+
+LANGKAH 3: LOGIN GITHUB & CLONE KEDUA REPOSITORY
+------------------------------------------------
+Jalankan perintah berikut di Termux:
+
+  gh auth login
+  (Pilih: GitHub.com -> HTTPS -> Yes -> Login with a web browser)
+
+  gh auth setup-git
+
+  git config --global user.name "NamaKamu"
+  git config --global user.email "emailkamu@example.com"
+
+  git clone https://github.com/zhakejs/Nocturne-Batavia.git ~/nocturne
+  git clone https://github.com/zhakejs/Nocturne-Batavia-OTA.git ~/nocturne-ota
+
+LANGKAH 4: PASANG SKRIP KONTROL mvupdate
+----------------------------------------
+  cp ~/nocturne-ota/scripts/mvupdate.sh "$PREFIX/bin/mvupdate"
+  chmod +x "$PREFIX/bin/mvupdate"
+
+Tes dengan mengetik: mvupdate (harus muncul menu NOCTURNE BATAVIA - MVUPDATE).
+
+LANGKAH 5: PASANG SKRIP nbupdate VERSI BARU (AUTO-GITHUB + AUTO-SHIZUKU)
+------------------------------------------------------------------------
+Skrip nbupdate versi terbaru ini jauh lebih canggih dari versi lama:
+- Otomatis mengecek apakah GitHub Actions sedang build (menunggu tiap 10 detik
+  sampai status completed).
+- Otomatis mengunduh APK release terbaru langsung dari GitHub Private Repo.
+- Otomatis mendeteksi apakah aset release berupa .apk atau .zip berisi .apk.
+- Otomatis menginstall via Shizuku streaming (pm install -r -d -S) tanpa perlu
+  izin folder Download dan tanpa menghapus save data.
+- Memvalidasi teks "Success" asli (tidak pernah menampilkan sukses palsu jika
+  instalasi gagal).
+
+Pastikan baris prompt Termux bersih (tekan CTRL + c dulu jika ada sisa teks),
+lalu copy-paste seluruh blok di bawah ini dan tekan Enter:
+
+cat << 'EOF' > "$PREFIX/bin/nbupdate"
+#!/data/data/com.termux/files/usr/bin/bash
+set -e
+R="zhakejs/Nocturne-Batavia"; T="${TMPDIR:-$PREFIX/tmp}/nbapk"
+rm -rf "$T" && mkdir -p "$T"
+TK="${GH_TOKEN:-$(gh auth token 2>/dev/null || true)}"
+[ -z "$TK" ] && TK=$(git -C "$HOME/nocturne" remote get-url origin 2>/dev/null | sed -n 's|https://[^@]*:\([^@]*\)@github\.com.*|\1|p;s|https://\([^:@]*\)@github\.com.*|\1|p' | head -n1)
+[ -z "$TK" ] && TK=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill 2>/dev/null | sed -n 's/^password=//p' | head -n1)
+[ -z "$TK" ] && echo "Login gh dulu: gh auth login" && exit 1
+for i in $(seq 1 30); do
+  ST=$(curl -fsSL -H "Authorization: Bearer $TK" "https://api.github.com/repos/$R/actions/runs?per_page=1" | grep -oE '"status": *"[^"]+"' | head -n1 | cut -d'"' -f4)
+  [ "$ST" = "completed" ] && break
+  echo "Build $ST ($i/30)..."; sleep 10
+done
+REL=$(curl -fsSL -H "Authorization: Bearer $TK" "https://api.github.com/repos/$R/releases?per_page=1")
+TAG=$(echo "$REL" | grep -oE '"tag_name": *"[^"]+"' | head -n1 | cut -d'"' -f4)
+URL=$(echo "$REL" | grep -oE 'https://api\.github\.com/repos/[^"]+/releases/assets/[0-9]+' | head -n1)
+echo "Download $TAG..."
+curl -fSL -H "Authorization: Bearer $TK" -H "Accept: application/octet-stream" "$URL" -o "$T/a"
+if unzip -l "$T/a" 2>/dev/null | grep -qi '\.apk$'; then unzip -oj "$T/a" '*.apk' -d "$T" >/dev/null; APK=$(ls -t "$T"/*.apk | head -n1); else APK="$T/a"; fi
+SZ=$(stat -c%s "$APK")
+echo "Install $TAG via Shizuku..."
+OUT=$(rish -c "pm install -r -d -S $SZ" < "$APK" 2>&1 || true)
+rm -rf "$T"
+echo "$OUT"
+echo "$OUT" | grep -q "Success" && echo "OK! $TAG terpasang (save data aman)." || { echo "GAGAL install!"; exit 1; }
+EOF
+chmod +x "$PREFIX/bin/nbupdate" && nbupdate
+
+Jika muncul "Success" dan "OK! latest terpasang (save data aman).", berarti
+setup HP teman sudah 100% beres!
+
+
+================================================================================
+BAGIAN 3: PANDUAN SUPER LENGKAP MENU TERMUX (mvupdate & nbupdate)
+================================================================================
+
+Untuk membuka panel kontrol utama, cukup ketik di Termux:
+  mvupdate
+
+Tampilan Menu:
+  ================================================
+     NOCTURNE BATAVIA - MVUPDATE (CONTROL)
+  ================================================
+  ORIGINAL Live : v1.0.x (XX patch, X event v1.0.x)
+  Draft BETA    : XX file (belum rilis ke pemain)
+
+  [BETA - Tes Sendiri, Tidak Sebar ke Pemain]
+  1) Install APK Beta ke HP (nbupdate)
+  2) Pasang ZIP Patch & Build APK Beta (GitHub Private)
+  3) Simpan File ke Draft beta/ (Belum Live)
+
+  [ORIGINAL - Rilis Resmi ke Semua Pemain]
+  4) Publish Patch ke ORIGINAL (Wajib ketik RILIS)
+  5) Buat & Publish Event Terbatas ke ORIGINAL
+  6) Set Versi ORIGINAL Manual (misal 2.0.0)
+
+  7) Sync & Cek Status Beta vs Original
+  0) Keluar
+
+PENJELASAN DETAIL SETIAP MENU:
+------------------------------
+MENU 1 — Install APK Beta ke HP (nbupdate)
+- Memanggil skrip $PREFIX/bin/nbupdate.
+- Bisa juga langsung ketik nbupdate tanpa membuka menu mvupdate.
+- Cara kerja: cek status build GitHub -> tunggu otomatis jika sedang build ->
+  download release terbaru -> install ke HP via Shizuku tanpa hapus save data.
+- Kapan dipakai: setiap kali kamu atau teman selesai push update ke repo
+  Nocturne-Batavia dan ingin langsung memasang APK terbaru ke HP.
+
+MENU 2 — Pasang ZIP Patch & Build APK Beta (GitHub Private)
+- Mencari file ZIP patch terbaru bernama nocturne-batavia-*.zip di folder
+  /sdcard/Download HP.
+- Mengekstrak isi ZIP tersebut ke ~/nocturne (menimpa file yang sesuai struktur
+  app/src/main/assets/...).
+- Melakukan git add, git commit, dan git push ke repo private Nocturne-Batavia.
+- Push ini otomatis memicu GitHub Actions untuk membangun APK BETA baru.
+- Cara manual alternatif jika mau langsung 1 perintah di Termux:
+    cd ~/nocturne && unzip -o /sdcard/Download/nocturne-batavia-NAMA.zip -d ~/nocturne && git add -A && git commit -m 'Update beta patch' && git push
+- Setelah selesai push, jalankan nbupdate (menu 1) agar otomatis menunggu build
+  selesai lalu langsung memasang APK ke HP.
+
+MENU 3 — Simpan File ke Draft beta/ (Belum Live)
+- Menyalin 1 file per 1 file dari ~/nocturne/app/src/main/assets/ menuju folder
+  draft ~/nocturne-ota/beta/patches/.
+- Saat diminta "Path file:", masukkan path relatif dari assets/, contoh:
+    lan-coop.js
+    modules/graphics/lighting-gfx.js
+    modules/monsters/monsters.json
+- File di beta/patches/ masih berupa DRAFT (aman, belum tersebar ke pemain).
+- TIPS CEPAT (jika ada banyak file sekaligus, misal 8 file patch):
+  Daripada mengetik satu per satu di menu 3, tekan CTRL+c keluar dari menu,
+  lalu jalankan 1 baris perintah ini (ganti daftar filenya sesuai kebutuhan):
+
+    for f in lan-coop.js modules/audio/voice-sfx.js modules/graphics/models-3d.js modules/graphics/lighting-gfx.js modules/graphics/cinematic-vfx.js modules/monsters/monster-roster.js modules/monsters/monsters.json modules/world/world-events.js; do mkdir -p "$HOME/nocturne-ota/beta/patches/$(dirname "$f")" && cp "$HOME/nocturne/app/src/main/assets/$f" "$HOME/nocturne-ota/beta/patches/$f" && echo "OK: $f"; done && mvupdate
+
+MENU 4 — Publish Patch ke ORIGINAL (Wajib ketik RILIS)
+- Mengubah patch dari DRAFT menjadi LIVE untuk semua pemain versi ORIGINAL.
+- Saat memilih menu 4, akan muncul 3 opsi:
+  * a) Promosikan semua file dari beta/patches/ ke patches/ (Original)
+       -> OPSI UTAMA YANG PALING SERING DIPAKAI. Memindahkan/menyalin seluruh
+          file yang sudah kamu siapkan di DRAFT BETA ke folder patches/ live.
+  * b) Ambil 1 file langsung dari ~/nocturne/app/src/main/assets/
+       -> Untuk hotfix darurat 1 file saja langsung ke ORIGINAL.
+  * c) Publish isi folder patches/ yang sudah ada saat ini
+       -> Untuk rebuild manifest.json & push ulang jika kamu baru mengedit file
+          secara manual langsung di ~/nocturne-ota/patches/.
+- Setelah memilih a/b/c, akan muncul pengaman konfirmasi. Ketik huruf besar:
+    RILIS
+  lalu tekan Enter.
+- Skrip scripts/build-ota.py akan otomatis menghitung hash SHA-256 semua file
+  di patches/, memperbarui manifest.json, menaikkan nomor versi ORIGINAL Live
+  (contoh: v1.0.6 -> v1.0.7), lalu git commit & push ke Nocturne-Batavia-OTA.
+- Tunggu 1-2 menit agar cache GitHub Raw segar; pemain yang membuka game sambil
+  online akan otomatis mengunduh update OTA terbaru.
+
+MENU 5 — Buat & Publish Event Terbatas ke ORIGINAL
+- Membantu membuat atau mempublish file event JSON di ~/nocturne-ota/events/
+  dan memperbarui file indeks ~/nocturne-ota/events.json.
+- Detail lengkap cara membuat, menjadwalkan, dan menghentikan event dibahas
+  lengkap di BAGIAN 5 di bawah.
+
+MENU 6 — Set Versi ORIGINAL Manual (misal 2.0.0)
+- Dipakai jika kamu ingin melompatkan nomor versi manifest.json secara manual
+  (misalnya saat rilis update besar dari v1.0.7 langsung ke v2.0.0).
+
+MENU 7 — Sync & Cek Status Beta vs Original
+- Melakukan sinkronisasi git status dan menampilkan ringkasan lengkap:
+  * Versi Manifest & Events yang sedang live di ORIGINAL.
+  * Seluruh daftar file aktif di patches/ dan events/.
+  * Seluruh daftar file yang menunggu di DRAFT BETA (beta/patches/).
+  * Commit terakhir di repo APK ~/nocturne.
+- SELALU jalankan menu 7 sebelum menekan menu 4 -> RILIS untuk memastikan
+  daftar file yang akan dipublish sudah 100% benar.
+
+MENU 0 — Keluar
+- Menutup panel kontrol mvupdate dan kembali ke prompt Termux.
+
+
+================================================================================
+BAGIAN 4: PANDUAN LENGKAP TAMBAH, EDIT & HAPUS MONSTER LEWAT OTA
+================================================================================
+
+Sistem monster !Nocturne Batavia! sudah dipisahkan secara modular di:
+- Logic & Animasi : app/src/main/assets/modules/monsters/monster-roster.js
+- Data Konfigurasi: app/src/main/assets/modules/monsters/monsters.json
+
+KEUNGGULAN SISTEM INI:
+- APK dasar cukup membawa 1 monster default: wraith (models/monster_wraith.glb),
+  sehingga ukuran APK kecil dan ringan.
+- Kamu bisa MENAMBAH monster baru, MENGUBAH map kemunculannya, atau MENGHAPUS
+  monster kapan saja lewat OTA tanpa perlu build ulang APK!
+
+4.1 STRUKTUR LENGKAP FILE monsters.json
+---------------------------------------
+Berikut contoh isi bawaan (default wraith saja):
+
+{
+  "version": 1,
+  "remove": [],
+  "defs": {
+    "wraith": {
+      "id": "wraith",
+      "name": "Hantu Kabut",
+      "url": "models/monster_wraith.glb",
+      "scale": 1.05,
+      "yOff": 0.0,
+      "zOff": -0.25,
+      "anim": "wraith",
+      "enabled": true
+    }
+  },
+  "pools": {
+    "batavia": ["wraith"],
+    "forest": ["wraith"],
+    "gamelan": ["wraith"],
+    "lonceng": ["wraith"]
+  }
+}
+
+PENJELASAN SETIAP FIELD:
+- "version" : Angka versi konfigurasi monster (naikkan 1 -> 2 -> 3 tiap update).
+- "remove"  : Array berisi daftar ID monster yang ingin DIHAPUS / DINONAKTIFKAN
+              secara paksa (contoh: ["pocong_lama", "kuntilanak_event"]).
+- "defs"    : Kamus definisi setiap monster. Setiap monster punya field:
+  * "id"      : ID unik (huruf kecil/underscore, jangan pakai __proto__/constructor).
+  * "name"    : Nama monster yang tampil di game (contoh: "Pocong Lorong").
+  * "url"     : Path relatif file 3D .glb (contoh: "models/monster_pocong.glb").
+                Dilarang mengandung ".." demi keamanan.
+  * "scale"   : Ukuran model 3D (harus di antara 0.1 dan 5.0; default 1.05).
+  * "yOff"    : Geser ketinggian vertikal (positif = lebih melayang, 0.0 = napak).
+  * "zOff"    : Geser offset sumbu Z (biasanya -0.25 sampai 0.0).
+  * "anim"    : Gaya animasi bawaan yang sudah dioptimasi halus di monster-roster.js!
+                Daftar 6 gaya animasi yang tersedia:
+                1. "wraith"     -> Melayang lembut seperti kabut/hantu.
+                2. "pocong"     -> Lompat ritmis halus.
+                3. "kuntilanak" -> Melayang mengambang / menukik.
+                4. "wayang"     -> Gerak sendi patah-halus ala wayang.
+                5. "clockwork"  -> Gerak mekanis jam / boneka halus.
+                6. "genderuwo"  -> Langkah berat & mengayun besar.
+  * "enabled" : true (aktif) atau false (nonaktif / otomatis dihapus dari roster).
+- "pools"   : Daftar ID monster yang muncul di masing-masing map/realm:
+  * "batavia" : Kota Batavia / area utama
+  * "forest"  : Hutan / area pepohonan
+  * "gamelan" : Map Gamelan
+  * "lonceng" : Map Lonceng
+
+4.2 CARA 1 — MENAMBAH MONSTER BARU LEWAT OTA (PERMANEN)
+-------------------------------------------------------
+Misal kamu ingin menambah monster baru "pocong_lorong" dengan file 3D
+monster_pocong.glb di map Batavia dan Forest:
+
+Langkah 1: Siapkan file model 3D .glb (misal monster_pocong.glb) di folder
+           /sdcard/Download HP-mu (ukuran disarankan < 2 MB agar download OTA cepat).
+
+Langkah 2: Salin file .glb tersebut ke folder Draft OTA:
+  mkdir -p ~/nocturne-ota/beta/patches/models
+  cp /sdcard/Download/monster_pocong.glb ~/nocturne-ota/beta/patches/models/monster_pocong.glb
+
+Langkah 3: Edit file ~/nocturne-ota/beta/patches/modules/monsters/monsters.json
+           (bisa minta AI buatkan JSON-nya atau edit manual):
+
+{
+  "version": 2,
+  "remove": [],
+  "defs": {
+    "wraith": {
+      "id": "wraith",
+      "name": "Hantu Kabut",
+      "url": "models/monster_wraith.glb",
+      "scale": 1.05,
+      "yOff": 0.0,
+      "zOff": -0.25,
+      "anim": "wraith",
+      "enabled": true
+    },
+    "pocong_lorong": {
+      "id": "pocong_lorong",
+      "name": "Pocong Lorong",
+      "url": "models/monster_pocong.glb",
+      "scale": 1.1,
+      "yOff": 0.0,
+      "zOff": -0.2,
+      "anim": "pocong",
+      "enabled": true
+    }
+  },
+  "pools": {
+    "batavia": ["wraith", "pocong_lorong"],
+    "forest": ["wraith", "pocong_lorong"],
+    "gamelan": ["wraith"],
+    "lonceng": ["wraith"]
+  }
+}
+
+Langkah 4: Validasi JSON agar tidak ada koma nyasar:
+  python3 -m json.tool ~/nocturne-ota/beta/patches/modules/monsters/monsters.json > /dev/null && echo "JSON VALID!"
+
+Langkah 5: Publish ke ORIGINAL OTA:
+  Jalankan mvupdate -> menu 7 (pastikan models/monster_pocong.glb dan
+  modules/monsters/monsters.json ada di DRAFT BETA) -> menu 4 -> pilih a ->
+  ketik RILIS -> Enter!
+
+4.3 CARA 2 — MENGHAPUS / MENONAKTIFKAN MONSTER LEWAT OTA
+--------------------------------------------------------
+Ada 2 cara mudah menghapus monster yang sudah terlanjur rilis di OTA:
+
+Cara Cepat (Nonaktifkan lewat monsters.json):
+1. Tambahkan ID monster ke array "remove" (contoh: "remove": ["pocong_lorong"]),
+   ATAU ubah "enabled": false pada definisinya, DAN hapus ID-nya dari semua
+   array di "pools" (pastikan tiap pool minimal menyisakan ["wraith"]).
+2. Naikkan "version" (misal dari 2 ke 3).
+3. (Opsional agar server OTA tetap bersih) Hapus file .glb yang tidak dipakai:
+     rm -f ~/nocturne-ota/patches/models/monster_pocong.glb
+     rm -f ~/nocturne-ota/beta/patches/models/monster_pocong.glb
+4. Simpan monsters.json baru ke ~/nocturne-ota/beta/patches/modules/monsters/monsters.json.
+5. Jalankan mvupdate -> menu 4 -> pilih a -> ketik RILIS.
+   Begitu pemain membuka game, monster tersebut langsung hilang dari semua map!
+
+4.4 CARA 3 — MONSTER KHUSUS EVENT TERBATAS (OTOMATIS MUNCUL & HILANG!)
+----------------------------------------------------------------------
+monster-roster.js sudah mendukung field "monsters" di dalam file JSON Event OTA!
+Saat event aktif (di antara startAt dan endAt), monster event otomatis muncul;
+begitu event berakhir, roster otomatis kembali ke monsters.json normal!
+
+Contoh menambahkan blok "monsters" di dalam file event JSON:
+  "monsters": {
+    "defs": {
+      "wayang_event": {
+        "id": "wayang_event",
+        "name": "Wayang Bayangan",
+        "url": "models/monster_wayang.glb",
+        "scale": 1.15,
+        "yOff": 0.0,
+        "zOff": -0.2,
+        "anim": "wayang",
+        "enabled": true
+      }
+    },
+    "pools": {
+      "gamelan": ["wraith", "wayang_event"]
+    }
+  }
+(Pastikan file models/monster_wayang.glb juga sudah dipublish di patches/models/).
+
+
+================================================================================
+BAGIAN 5: PANDUAN LENGKAP BUAT, JADWALKAN, EDIT & STOP EVENT TERBATAS OTA
+================================================================================
+
+Event terbatas dikelola di repo ~/nocturne-ota pada:
+- Folder file event satuan : ~/nocturne-ota/events/*.json
+- File daftar event live   : ~/nocturne-ota/events.json
+- File template contoh     : ~/nocturne-ota/events/_template-event.json
+
+5.1 PENJELASAN LENGKAP SEMUA FIELD EVENT JSON
+---------------------------------------------
+{
+  "id": "malam-gerhana-2026",
+  "enabled": true,
+  "icon": "🌑",
+  "title": "Malam Gerhana Batavia",
+  "description": "Kabut menebal! Nikmati 2x EXP, 3x Drop Kartu Tarot, dan klaim hadiah spesial di Lobby.",
+  "startAt": "2026-12-20T00:00:00+07:00",
+  "endAt": "2026-12-27T23:59:59+07:00",
+  "xpMult": 2,
+  "matMult": 2,
+  "esMult": 1,
+  "tarotDropMult": 3,
+  "reward": {
+    "xp": 300,
+    "mat": 15,
+    "es": 5
+  }
+}
+
+Arti masing-masing field:
+- "id"            : ID unik event (wajib unik! Dipakai game untuk mencatat
+                    apakah pemain sudah pernah klaim hadiah 1x untuk event ini).
+                    Jika kamu membuat event baru dengan ID yang sama seperti
+                    event lama, pemain lama tidak akan bisa klaim hadiah lagi.
+- "enabled"       : true (aktif) atau false (langsung mati/disembunyikan).
+- "icon"          : 1 emoji yang muncul di banner & modal event Lobby.
+- "title"         : Judul event.
+- "description"   : Deskripsi event yang dibaca pemain di Lobby.
+- "startAt"       : Waktu mulai format ISO-8601 WIB (+07:00).
+                    Format wajib: YYYY-MM-DDTHH:MM:SS+07:00
+- "endAt"         : Waktu selesai format ISO-8601 WIB (+07:00).
+                    Setelah melewati endAt, game otomatis mengakhiri efek event.
+- "xpMult"        : Pengali EXP (1 = normal, 2 = 2x EXP, 3 = 3x EXP).
+- "matMult"       : Pengali Material / Embun (1 = normal, 2 = 2x).
+- "esMult"        : Pengali Essence / ES (1 = normal, 2 = 2x).
+- "tarotDropMult" : Pengali peluang drop Kartu Tarot (1 = normal, 2 = 2x).
+- "reward"        : Hadiah klaim gratis 1x per pemain selama event aktif:
+                    * "xp"  : jumlah bonus EXP
+                    * "mat" : jumlah bonus Material/Embun
+                    * "es"  : jumlah bonus Essence/ES
+- "monsters"      : (Opsional) Blok monster khusus event (lihat Bagian 4.4).
+
+5.2 CARA MEMBUAT & MEMPUBLISH EVENT BARU
+----------------------------------------
+Cara A (Lewat Menu mvupdate — Paling Mudah):
+1. Jalankan mvupdate di Termux.
+2. Pilih menu 5 (Buat & Publish Event Terbatas ke ORIGINAL).
+3. Ikuti panduan input (ID, judul, tanggal mulai/selesai, multiplier, hadiah).
+4. Konfirmasi dengan mengetik RILIS lalu Enter.
+
+Cara B (Manual / Pakai File JSON Buatan AI):
+1. Simpan file JSON event baru ke ~/nocturne-ota/events/, misalnya:
+     ~/nocturne-ota/events/02-malam-gerhana.json
+2. Validasi JSON:
+     python3 -m json.tool ~/nocturne-ota/events/02-malam-gerhana.json > /dev/null && echo "OK"
+3. Jalankan skrip builder OTA atau mvupdate menu 5 untuk menyusun ulang
+   events.json dan push ke GitHub OTA (konfirmasi RILIS).
+4. Cek hasil dengan mvupdate menu 7 — pastikan file event baru muncul di daftar
+   "Event aktif (events/):".
+
+5.3 CARA MENGEDIT ATAU MENGHENTIKAN EVENT LEBIH AWAL
+----------------------------------------------------
+- Untuk MENGEDIT bonus atau memperpanjang tanggal: ubah angka multiplier atau
+  "endAt" pada file JSON event di ~/nocturne-ota/events/, lalu publish ulang
+  via mvupdate menu 5 (ketik RILIS).
+- Untuk MENGHENTIKAN event seketika sebelum waktunya: ubah "enabled": false
+  pada file JSON event tersebut (atau hapus filenya dari ~/nocturne-ota/events/),
+  lalu publish ulang via mvupdate menu 5 (ketik RILIS).
+
+
+================================================================================
+BAGIAN 6: KUMPULAN COMMAND / PROMPT SIAP COPY-PASTE UNTUK AI
+================================================================================
+
+Gunakan kumpulan prompt di bawah ini saat kamu bekerja sama dengan AI agar AI
+langsung paham seluruh aturan proyek, tidak merusak file inti, dan menghasilkan
+output yang langsung siap pakai di Termux!
+
+--------------------------------------------------------------------------------
+PROMPT 1 — MASTER PEMBUKA SESI AI BARU (WAJIB PASTE DI CHAT PERTAMA)
+--------------------------------------------------------------------------------
+Saya melanjutkan pengembangan game Android WebView Three.js r128
+"!Nocturne Batavia!" (applicationId: com.kabutabuabu.game, keystore: app/release.p12).
+- Repo utama APK (Private): zhakejs/Nocturne-Batavia (Termux ~/nocturne,
+  build otomatis via GitHub Actions, app/build.gradle baris 15 memakai
+  versionCode (200 + runNum), install ke HP pakai perintah nbupdate via Shizuku).
+- Repo OTA Server (Public): zhakejs/Nocturne-Batavia-OTA (Termux ~/nocturne-ota,
+  rilis resmi ke semua pemain lewat mvupdate menu 4/5 + ketik RILIS).
+
+ATURAN KERAS YANG WAJIB KAMU PATUHI:
+1. JANGAN mengubah index.html, app/release.p12, 3 file Java (MainActivity.java,
+   LanManager.java, OtaManager.java), atau file JS yang tidak terkait tugas
+   kecuali saya izinkan secara eksplisit.
+2. JANGAN menambah file .glb monster ke APK. Monster default APK hanya wraith
+   (models/monster_wraith.glb); tambah/hapus monster dikelola lewat OTA
+   modules/monsters/monsters.json.
+3. JANGAN membundel script cheat (seperti unlock-mounts.js).
+4. WAJIB audit & verifikasi 1 per 1 setiap file yang disentuh (cek sintaks
+   node --check, validasi JSON, cek referensi fungsi/variabel lintas modul,
+   dan uji edge-case mobile) dan laporkan hasilnya ke saya SEBELUM mengemas ZIP.
+   JANGAN pernah membuat ZIP sebelum saya bilang "buat" atau "kemas".
+5. Saat mengemas ZIP, beri nama unik (nocturne-batavia-<nama-patch>.zip) dengan
+   struktur folder dimulai dari app/src/main/assets/... agar langsung siap
+   dipasang via mvupdate menu 2.
+6. Saat memberi perintah Termux, selalu pakai $TMPDIR (bukan /tmp), gunakan
+   kutip tunggal ('...') untuk git commit -m, dan hindari teks paste panjang
+   berisi emoji.
+
+Paham semua aturan ini? Jika paham, siap terima tugas pertama saya.
+
+--------------------------------------------------------------------------------
+PROMPT 2 — MEMBUAT / UPDATE PATCH VERSI BETA (APK)
+--------------------------------------------------------------------------------
+Buatkan patch untuk versi BETA (!Nocturne Batavia! repo ~/nocturne):
+- Fitur / perbaikan yang diminta: [JELASKAN FITUR ATAU PERBAIKAN DI SINI]
+- Target file yang disentuh (kalau tahu): [MISAL: lan-coop.js / lighting-gfx.js]
+
+Ikuti prosedur wajib:
+1. Analisis akar masalah & rencanakan perubahan seminimal mungkin tanpa
+   menyentuh file inti yang tidak perlu.
+2. Edit file terkait dan lakukan audit 1 per 1 (node --check, referensi lintas
+   modul, dan edge-case mobile/co-op).
+3. Laporkan ringkasan perubahan tiap file ke saya terlebih dahulu.
+4. Tunggu konfirmasi "buat" / "kemas" dari saya baru kemas menjadi file ZIP
+   siap pasang via mvupdate menu 2 (nocturne-batavia-beta-<nama>.zip), lengkap
+   dengan perintah Termux 1 baris untuk push & install via nbupdate.
+
+--------------------------------------------------------------------------------
+PROMPT 3 — MENYIAPKAN & MERILIS UPDATE KE ORIGINAL (OTA SERVER)
+--------------------------------------------------------------------------------
+Patch BETA saya sudah dites di HP dan aman. Sekarang saya mau rilis perubahan
+ini ke ORIGINAL Live OTA Server (zhakejs/Nocturne-Batavia-OTA di ~/nocturne-ota).
+Daftar file yang berubah dari ~/nocturne/app/src/main/assets/:
+[SEBUTKAN FILE-NYA, MISAL: lan-coop.js, modules/graphics/lighting-gfx.js]
+
+Tolong:
+1. Cek apakah ada file yang butuh aset pendukung tambahan (misal .glb atau .json)
+   yang wajib ikut masuk ke ~/nocturne-ota/beta/patches/.
+2. Berikan 1 baris perintah Termux (tanpa emoji, aman untuk paste) untuk menyalin
+   semua file tersebut ke ~/nocturne-ota/beta/patches/ lalu langsung membuka
+   mvupdate.
+3. Berikan urutan langkah cek di mvupdate menu 7 dan publish lewat menu 4 -> a
+   -> ketik RILIS.
+
+--------------------------------------------------------------------------------
+PROMPT 4 — MENAMBAH MONSTER BARU LEWAT OTA (TANPA REBUILD APK)
+--------------------------------------------------------------------------------
+Saya mau MENAMBAH monster baru lewat OTA (tanpa mengubah APK) di
+modules/monsters/monsters.json.
+Detail monster baru:
+- ID monster     : [MISAL: pocong_lorong]
+- Nama tampilan  : [MISAL: Pocong Lorong]
+- File model 3D  : [MISAL: models/monster_pocong.glb (sudah ada di /sdcard/Download)]
+- Gaya animasi   : [PILIH SALAH SATU: wraith / pocong / kuntilanak / wayang / clockwork / genderuwo]
+- Scale / yOff   : [MISAL: scale 1.1, yOff 0.0]
+- Muncul di map  : [PILIH: batavia, forest, gamelan, lonceng]
+- Sifat monster  : [PERMANEN di monsters.json / KHUSUS EVENT TERBATAS]
+
+Tolong:
+1. Buatkan isi file monsters.json terbaru yang valid (naikkan "version", tetap
+   pertahankan "wraith" sebagai fallback aman di semua pool).
+2. Berikan perintah Termux untuk menyalin file .glb dan monsters.json ke
+   ~/nocturne-ota/beta/patches/, memvalidasi JSON dengan python3 -m json.tool,
+   lalu publish lewat mvupdate menu 4 -> a -> RILIS.
+
+--------------------------------------------------------------------------------
+PROMPT 5 — MENGHAPUS / MENONAKTIFKAN MONSTER LEWAT OTA
+--------------------------------------------------------------------------------
+Saya mau MENGHAPUS / MENONAKTIFKAN monster dengan ID: [TULIS ID MONSTER]
+dari OTA server (modules/monsters/monsters.json).
+Tolong:
+1. Update monsters.json: masukkan ID tersebut ke array "remove", hapus dari
+   semua array di "pools" (pastikan tiap pool minimal masih ada ["wraith"]),
+   dan naikkan angka "version".
+2. Berikan perintah Termux untuk menghapus file .glb lama dari folder OTA
+   (patches/models/ & beta/patches/models/), pasang monsters.json baru,
+   validasi JSON, dan publish lewat mvupdate menu 4 -> a -> RILIS.
+
+--------------------------------------------------------------------------------
+PROMPT 6 — MEMBUAT / MENGEDIT EVENT TERBATAS OTA (events.json)
+--------------------------------------------------------------------------------
+Buatkan file JSON Event Terbatas OTA untuk ~/nocturne-ota/events/:
+- Nama file       : [MISAL: 02-malam-gerhana.json]
+- ID unik event   : [MISAL: malam-gerhana-2026]
+- Judul & Ikon    : [MISAL: Malam Gerhana Batavia, ikon 🌑]
+- Deskripsi       : [TULIS DESKRIPSI SINGKAT]
+- Jadwal (WIB)    : Mulai [YYYY-MM-DD HH:MM] sampai [YYYY-MM-DD HH:MM] (+07:00)
+- Multiplier      : xpMult=[2], matMult=[2], esMult=[1], tarotDropMult=[2]
+- Hadiah klaim 1x : xp=[200], mat=[10], es=[3]
+- Monster khusus  : [TIDAK ADA / ADA: tulis ID, nama, .glb, anim, map]
+
+Tolong:
+1. Buatkan file JSON valid sesuai skema _template-event.json & monster-roster.js.
+2. Berikan perintah Termux untuk menyimpan file ke ~/nocturne-ota/events/,
+   memvalidasi JSON, dan cara publish via mvupdate menu 5 -> RILIS.
+
+--------------------------------------------------------------------------------
+PROMPT 7 — MELAPORKAN & MEMPERBAIKI BUG (DENGAN AUDIT 1-PER-1)
+--------------------------------------------------------------------------------
+Saya menemukan bug di !Nocturne Batavia!:
+- Gejala bug     : [JELASKAN PERSIS APA YANG TERJADI]
+- Cara memicu    : [LANGKAH SAMPAI BUG MUNCUL]
+- HP / Kondisi   : [MISAL: Mode solo / Co-op LAN 2 HP / Map Gamelan]
+- Lampiran       : [SERTAKAN SCREENSHOT / FILE JS TERKAIT]
+
+Tolong cari akar masalahnya di kode asli, perbaiki tanpa merusak fitur yang
+sudah jalan, lakukan audit 1 per 1 semua file yang disentuh, lalu laporkan
+hasil auditnya ke saya sebelum mengemas file ZIP patch BETA.
+
+
+================================================================================
+BAGIAN 7: ENSIKLOPEDIA LENGKAP FITUR YANG SUDAH ADA DI DALAM GAME
+================================================================================
+
+1. ENGINE 3D & OPTIMASI MOBILE
+   - Three.js r128 di Android WebView fullscreen landscape via WebViewAssetLoader.
+   - Optimasi performa: spatial-grid.js, perf-batch.js, vram-pool.js,
+     memory-guard.js, penguncian DPR mobile (anti-kedip), batas shadowMap 1024,
+     dan preset kualitas grafis HD (max-hd-preset.js).
+
+2. DUNIA 3D NUSANTARA, ARSITEKTUR, NPC & TUNGGANGAN
+   - Realm / Map: Hub/Lobby Batavia (lobby-decor.js), Hutan/Forest, Map Gamelan
+     (map-gamelan.js), Map Lonceng (map-lonceng.js), Ekspansi Dunia
+     (world-expansion.js), dan sistem tabrakan per realm (realm-collision.js).
+   - Aset Arsitektur & Properti 3D: Candi Bentar, Pendopo, Pendopo Gong, Dinding
+     Batu, Rumah Desa, Bambu, Pohon Beringin, Pohon Mati, Lentera.
+   - Karakter & NPC 3D: Detective (pemain), Penjaga, Ratih, Wiryo.
+   - 3 Mount / Tunggangan 3D: Garuda, Pegasus, Phoenix.
+
+3. MULTIPLAYER LAN CO-OP & VOICE CHAT (lan-coop.js, online-voice-ac.js)
+   - Main bareng antar HP dalam jaringan lokal (Wi-Fi / hotspot) melalui bridge
+     LanManager.java.
+   - Sinkronisasi posisi, rotasi O(1) halus (Math.atan2), state pemain, dan
+     animasi karakter teman secara real-time.
+   - Kompatibilitas lintas versi (cross-version): teman tetap terlihat walau
+     sedang di menu hub/shop/tarot atau beda versi minor berkat normalisasi
+     state dan fallback spasial < 95m.
+   - Voice chat langsung saat mabar (online-voice-ac.js).
+
+4. SISTEM BOSS 3D, BOSS KEBAL STUN & AUTONOMOUS BOSS AI AGENT
+   - Boss 3D: Boss Priest & Boss Wendigo (realm-bosses.js).
+   - Boss Kebal Stun (getActiveBossEntity & guardBossStun di lan-coop.js):
+     * Memantau boss.stun (mode play) dan dm.b.stun (mode dom) tiap frame.
+     * Stun pertama dipangkas durasinya dari 4.0 detik menjadi 2.71 detik.
+     * Stun kedua berturut-turut otomatis dipatahkan (stun = 0), mengaktifkan
+       mode Unstoppable selama 8.5 detik + serangan balik (spawnMonSpell).
+     * Serangan Ultimate pemain (window.__nbUltActive) tetap dapat menembus
+       kekebalan stun Boss.
+   - Autonomous Boss AI Agent & Squad Commander (stepBossAiAgent di lan-coop.js):
+     * Persepsi HP real-time dengan 3 fase kecerdasan:
+       Phase 1 (Tactical) -> Phase 2 (Hunting) -> Phase 3 (Execute).
+     * Prediksi gerak pemain (predicted intercept / zPred dengan Number.isFinite).
+     * Menghindar dari serangan Tarot (sidestep evasion) sekaligus serangan
+       balik (tetap berfungsi walau arena Domain tidak memiliki minion).
+     * Perintah taktis kepung minion (Pincer command).
+     * Menampilkan baris status live AI di modal "Otak AI Offline".
+     * Otomatis jeda dengan bersih saat game pause (zPaused / __nbSoloPaused)
+       atau menu pengaturan terbuka (__nbCfgOpen).
+
+5. SISTEM MONSTER MODULAR & ANIMASI HALUS (monster-roster.js, monsters.json)
+   - Roster monster dikelola dari file JSON sehingga bisa ditambah, diubah pool
+     map-nya, atau dihapus kapan saja lewat OTA tanpa rebuild APK.
+   - Default bawaan APK ramping: hanya wraith (models/monster_wraith.glb).
+   - Mendukung 6 gaya animasi halus: wraith, pocong, kuntilanak, wayang,
+     clockwork, dan genderuwo.
+   - Mendukung monster eksklusif event terbatas yang otomatis muncul saat event
+     aktif dan otomatis hilang saat event berakhir.
+
+6. SISTEM KARTU TAROT 3D & BUKU TAROT (tarot-book.js, glb-loader.js)
+   - Buku Tarot interaktif dengan 10 kartu 3D (.glb):
+     01 Zepharion, 02 Nythera, 03 Valtor, 04 Sylvanna, 05 Thalassor,
+     06 Umbra, 07 Auriel, 08 Drakthar, 09 Morvaxis, 10 Xaldris.
+
+7. CUACA, MUSIM, VFX SINEMATIK & LIVE EVENT OTA
+   - Sistem musim (seasons.js), lingkaran sihir (magic-circles.js), efek
+     pertarungan (combat-vfx.js), efek sinematik (cinematic-vfx.js), dan event
+     dunia (world-events.js).
+   - Efek kilat petir berbasis CSS ringan (NB.fn.flashScreenVfx) tanpa membuat
+     WebGL shader recompile atau FPS drop.
+   - Sistem Event Terbatas OTA (events.json) dengan multiplier EXP, Material,
+     ES, Tarot Drop, dan hadiah klaim 1x (contoh aktif: Festival Lentera &
+     Hujan Kartu 1 Jam).
+
+8. UI, HUD, AUDIO, BAHASA & OTA AUTO-UPDATER
+   - HUD terproteksi (hooks-hud.js, hud-layout-guard.js), penjaga pengaturan
+     (settings-guard.js), dukungan lokalisasi bahasa (i18n.js), serta audio &
+     efek suara dengan double-load guard (voice-sfx.js).
+   - OTA Auto-Updater (OtaManager.java + ota-updater.js) dengan verifikasi
+     SHA-256 dan pembersihan otomatis cache OTA lama saat APK diperbarui.
+
+
+================================================================================
+BAGIAN 8: RIWAYAT LENGKAP BUG YANG SUDAH DIPERBAIKI
+================================================================================
+
+1. BUG LAYAR KEDIP (WEBGL FLICKER) & FPS DROP DI HP
+   File: lighting-gfx.js, cinematic-vfx.js, world-events.js
+   - Akar masalah: autoDprOffset di mobile memicu perubahan pixelRatio berulang
+     setiap frame, shadowMap 2048 terlalu berat untuk GPU HP, ada bug variabel
+     isMob (ReferenceError) di stabilizeFps, dan toggle .visible pada
+     DirectionalLight petir (boltLight & flashLight) memaksa Three.js r128
+     melakukan shader recompile yang bikin layar berkedip & FPS anjlok.
+   - Perbaikan:
+     * Mengunci effAutoDpr = 0 pada perangkat mobile di targetKey.
+     * Hanya memanggil ren.setPixelRatio(wantDpr) jika selisih > 0.005
+       (terverifikasi dprCalls === 1 di mobile).
+     * Melewati auto-DPR mobile di stabilizeFps & memperbaiki isMob -> isMobNow.
+     * Membatasi resolusi shadowMap maksimal mobile ke 1024 (dari 2048).
+     * Menghapus toggle .visible pada DirectionalLight petir dan menggantinya
+       dengan kilat layar CSS ringan NB.fn.flashScreenVfx + sinkronisasi waktu
+       safeNow / nextBoltAt / nextLightningAt.
+
+2. BUG ANIMASI MONSTER KAKU / JITTER SAAT BERHENTI MENDADAK
+   File: monster-roster.js
+   - Akar masalah: interpolasi phase-lerp pada gaya gerak wayang & clockwork
+     melonjak saat kecepatan gerak (mv) turun mendadak ke 0; selain itu
+     resetToDefaults belum membersihkan key realm ekstra dan belum ada proteksi
+     prototype pollution.
+   - Perbaikan:
+     * Memperbaiki formula lerp(ph * 0.9, smoothPulse(ph * 0.9), mv) (dan 1.05
+       untuk clockwork); lulus simulasi jalan 5 menit -> berhenti mendadak
+       dengan maxDelta <= 0.066 rad/frame.
+     * Membersihkan key realm ekstra di resetToDefaults().
+     * Memblokir prototype pollution pada cfg.pools + hasOwnProperty pada
+       realmOverride.
+     * Menambahkan guard aman pada rotasi nodes.Head, ArmL, dan ArmR.
+
+3. BUG KARAKTER TEMAN MENGHILANG SAAT MABAR CO-OP BEDA VERSI
+   File: lan-coop.js
+   - Akar masalah: perbedaan format state antar versi, konversi null/'' jadi 0
+     di safeNum, ketidaksinkronan clock lastSeen, serta pruning peer yang
+     terlalu agresif.
+   - Perbaikan:
+     * Menyimpan versi peer (p.pv).
+     * Memperluas normalisasi state normSt (talk/shop/upgrade/tarot/lobby -> hub).
+     * Menambahkan fallback spasial (< 95m di dunia 3D) saat beda versi / idle.
+     * Menyelaraskan p.lastSeen dengan performance.now().
+     * Memperbaiki safeNum agar null atau string kosong tidak berubah jadi 0.
+     * Rotasi O(1) dengan Math.atan2 (anti-NaN/freeze) + snap recovery jika NaN.
+     * Grace window 4.5 detik saat pruning peer di onLanStatus.
+
+4. BUG CRASH URUTAN INISIALISASI LINTAS MODUL
+   File: models-3d.js, lighting-gfx.js, cinematic-vfx.js, world-events.js,
+         voice-sfx.js
+   - Perbaikan: Memperkuat inisialisasi aman NB.fn = NB.fn || {}, NB.G = NB.G || {},
+     dan NB.W = NB.W || {} sehingga semua modul lulus uji boot dari NB = {}
+     kosong tanpa ReferenceError.
+
+5. BUG GAGAL UPDATE APK: INSTALL_FAILED_VERSION_DOWNGRADE
+   File: ~/nocturne/app/build.gradle (baris 15)
+   - Akar masalah: versionCode memakai runNum mentah (misal 10), sehingga
+     ditolak Android saat menimpa instalasi lama (versionCode 36 / 105).
+   - Perbaikan: Mengubah baris 15 menjadi versionCode (200 + runNum). Build
+     terbaru (7.38) kini memiliki versionCode 238 dan menimpa mulus tanpa
+     menghapus save data.
+
+6. BUG SKRIP nbupdate LAMA (PASANG FILE LOKAL LAMA & PESAN PALSU "SELESAI!")
+   File: $PREFIX/bin/nbupdate
+   - Akar masalah: nbupdate lama hanya membaca file lokal di folder Download
+     (tidak pernah download dari GitHub) dan tetap mencetak "Selesai!" walau
+     pm install mengembalikan Failure.
+   - Perbaikan: Dirombak total agar otomatis cek & tunggu build GitHub Actions,
+     download release terbaru via GitHub API token, install via Shizuku, dan
+     memvalidasi output "Success" secara ketat.
+
+
+================================================================================
+BAGIAN 9: TROUBLESHOOTING PLAYBOOK & ATURAN KERAS PROYEK
+================================================================================
+
+9.1 SOLUSI CEPAT MASALAH UMUM
+-----------------------------
+1. Paste skrip di Termux kepotong atau nyangkut di tanda ">":
+   - Tekan CTRL + c untuk membatalkan.
+   - Pastikan baris prompt bersih (tidak ada sisa teks perintah sebelumnya).
+   - Paste versi skrip ringkas tanpa emoji.
+
+2. Muncul "To get started with GitHub CLI, please run: gh auth login":
+   - Jalankan gh auth login -> pilih GitHub.com -> HTTPS -> Login with browser.
+   - Catatan: untuk nbupdate di HP yang sudah punya repo ~/nocturne dengan
+     kredensial git tersimpan, nbupdate tetap jalan otomatis tanpa login gh.
+
+3. Muncul error Shizuku / rish tidak bisa konek:
+   - Buka aplikasi Shizuku -> pastikan status "Shizuku is running".
+   - Jika HP baru restart, aktifkan ulang Wireless Debugging lalu Start Shizuku.
+
+4. Sudah rilis OTA (v1.0.7), tapi di "Info apl" Android angkanya masih 7.38:
+   - ITU NORMAL! Angka di Info apl adalah versi APK (7.38). Update OTA hanya
+     mengganti file patch JS/JSON di penyimpanan internal game.
+   - Di HP yang pakai APK BETA terbaru (7.38), semua 8 patch juga sudah tertanam
+     langsung di dalam APK, jadi fitur barunya sudah aktif 100%.
+
+5. Error git commit gagal karena tanda seru (!):
+   - Jangan gunakan kutip ganda ("..."). Selalu gunakan kutip tunggal:
+     git commit -m 'Pesan commit aman'
+
+6. Konflik git pull / git push di Termux:
+   - Cek status dulu: git status
+   - Jika ingin menarik update terbaru dari partner sebelum mengedit:
+     cd ~/nocturne && git pull --rebase
+
+9.2 ATURAN KERAS & PANTANGAN MUTLAK PROYEK
+------------------------------------------
+1. JANGAN PERNAH hapus, ubah, atau timpa app/release.p12.
+2. JANGAN PERNAH turunkan versionCode di app/build.gradle (pertahankan 200 + runNum).
+3. JANGAN PERNAH publish ke ORIGINAL (mvupdate menu 4/5 -> RILIS) sebelum
+   mengetes hasilnya di BETA terlebih dahulu.
+4. JANGAN PERNAH membundel script cheat (unlock-mounts.js) atau menumpuk file
+   .glb monster tambahan ke dalam APK (monster tambahan selalu lewat OTA).
+5. JANGAN PERNAH ubah index.html atau 3 file Java inti tanpa alasan arsitektur
+   yang jelas dan audit penuh.
+6. SELALU backup sebelum eksperimen besar dan selalu jalankan mvupdate menu 7
+   sebelum mengetik RILIS.
+
+================================================================================
+                           AKHIR DOKUMEN PANDUAN
+================================================================================
