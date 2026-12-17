@@ -1,14 +1,20 @@
 {
   "channel": "original",
-  "version": "2.0.0",
-  "updatedAt": "2026-12-16T10:46:16+07:00",
-  "notes": "Original Live OTA manifest (22 patch file).",
+  "version": "2.0.1",
+  "updatedAt": "2026-12-17T19:02:19+07:00",
+  "notes": "Original Live OTA manifest (25 patch file).",
   "files": [
     {
       "path": "glb-loader.js",
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/glb-loader.js",
       "sha256": "93574ad18b4af711cd8b1e302751db8215be4853c8eaf5192dc9afd2e487cd7d",
       "size": 11392
+    },
+    {
+      "path": "index.html",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/index.html",
+      "sha256": "7bd1924f933cf1188cce305e0aed240c8a4b5611d0b2a0125e7ea1f5f4b25cf5",
+      "size": 11483505
     },
     {
       "path": "lan-coop.js",
@@ -21,6 +27,12 @@
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/online-voice-ac.js",
       "sha256": "d4068ee4840f5e70c8204352a15629c53c816341a7ba57a09657b3e138b5935b",
       "size": 35351
+    },
+    {
+      "path": "prolog.html",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/prolog.html",
+      "sha256": "57834b158a6653e003607a4829bf770ece00904aa7e37f3a5d3560e8e1fbb2a1",
+      "size": 711455
     },
     {
       "path": "tarot-book.js",
@@ -129,6 +141,12 @@
       "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/monsters/monsters.json",
       "sha256": "a2c2a7af0b71185e1e113b9fff66a0e9471308bcafeb493b15ae783f4d23e59d",
       "size": 398
+    },
+    {
+      "path": "modules/ui/main-menu.js",
+      "url": "https://raw.githubusercontent.com/zhakejs/Nocturne-Batavia-OTA/main/patches/modules/ui/main-menu.js",
+      "sha256": "426c8eadef982acf167e6533660ffbff6309e99e9c17ea245bd13a3f396ff8f8",
+      "size": 20639
     },
     {
       "path": "modules/world/world-events.js",
